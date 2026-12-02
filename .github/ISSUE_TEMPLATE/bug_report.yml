@@ -1,0 +1,52 @@
+name: Bug Report
+description: Report a rendering, configuration, or compatibility issue with Prism Bar
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: input
+    id: card_version
+    attributes:
+      label: Card Version
+      description: Version shown in the browser DevTools console badge or HACS
+      placeholder: "v1.0.0"
+    validations:
+      required: true
+
+  - type: input
+    id: ha_version
+    attributes:
+      label: Home Assistant Version
+      placeholder: "e.g., 2026.11.0"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: view_context
+    attributes:
+      label: Dashboard / Display Environment
+      options:
+        - Sections View (Default)
+        - Masonry View
+        - Panel View (Full-Screen)
+        - Google Cast / Nest Hub
+        - Companion App (iOS / Android)
+    validations:
+      required: true
+
+  - type: textarea
+    id: config
+    attributes:
+      label: Card YAML Configuration
+      render: yaml
+      placeholder: |
+        type: custom:prism-metrics
+    validations:
+      required: false
+
+  - type: textarea
+    id: description
+    attributes:
+      label: Steps to Reproduce & Browser Console Logs
+      description: Describe what happened and paste any relevant browser DevTools console errors.
+    validations:
+      required: true

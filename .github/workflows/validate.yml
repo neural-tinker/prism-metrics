@@ -1,0 +1,71 @@
+name: Validate
+run-name: "Validate (${{ github.ref_name }})"
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  schedule:
+    - cron: "0 0 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  validate-bundle:
+    name: Bundle Syntax & Manifest Integrity
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: "22"
+
+      - name: Check ES module syntax & HACS manifest
+        run: |
+          node --check --input-type=module < "prism-metrics.js"
+          node -e '
+            const fs = require("node:fs");
+            const path = require("node:path");
+            const hacs = JSON.parse(fs.readFileSync("hacs.json", "utf8"));
+            if (!hacs.name || hacs.filename !== "prism-metrics.js" || hacs.content_in_root !== true) {
+              throw new Error("Invalid hacs.json configuration: " + JSON.stringify(hacs));
+            }
+            if (!fs.existsSync("LICENSE")) {
+              throw new Error("Missing LICENSE file");
+            }
+            const readme = fs.readFileSync("README.md", "utf8");
+            const relDist = [...readme.matchAll(/\]\((\.?\/dist\/[^)]+)\)/g)].map((m) => m[1]);
+            if (relDist.length > 0) {
+              throw new Error("README.md must use raw.githubusercontent.com or cdn.jsdelivr.net/gh URLs instead of relative links: " + JSON.stringify(relDist));
+            }
+            const distRe = /https:\/\/(?:raw\.githubusercontent\.com\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+\/[^/]+\/dist\/|cdn\.jsdelivr\.net\/gh\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+@[^/]+\/dist\/)([^?\s)#]+)/g;
+            const distFiles = [...readme.matchAll(distRe)].map((m) => m[1]);
+            if (distFiles.length === 0) {
+              throw new Error("README.md must embed dist/ story media via raw.githubusercontent.com or cdn.jsdelivr.net/gh URLs");
+            }
+            for (const rel of distFiles) {
+              const target = path.join("dist", rel);
+              if (!fs.existsSync(target)) {
+                throw new Error("Broken dist/ media reference in README.md: " + target);
+              }
+            }
+          '
+
+  validate-hacs:
+    name: HACS Validation
+    runs-on: ubuntu-latest
+    steps:
+      - name: HACS validation
+        uses: hacs/action@main
+        with:
+          category: "plugin"

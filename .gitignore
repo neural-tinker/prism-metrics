@@ -1,0 +1,10 @@
+# Node / Editor / OS artifacts
+node_modules/
+*.log
+*.tmp
+.DS_Store
+Thumbs.db
+Desktop.ini
+*.swp
+*.swo
+*~
