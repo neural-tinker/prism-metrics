@@ -1,5 +1,5 @@
 name: Bug Report
-description: Report a rendering, configuration, or compatibility issue with Prism Bar
+description: Report a rendering, configuration, or compatibility issue with Prism Metrics
 title: "[Bug]: "
 labels: ["bug"]
 body:
@@ -8,7 +8,7 @@ body:
     attributes:
       label: Card Version
       description: Version shown in the browser DevTools console badge or HACS
-      placeholder: "v1.0.0"
+      placeholder: "v1.1.0"
     validations:
       required: true
 
