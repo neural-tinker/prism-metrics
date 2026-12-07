@@ -1,0 +1,23 @@
+{
+  "slug": "prism-metrics",
+  "domain": "prism_metrics",
+  "target_type": "card",
+  "card_title": "Prism Metrics",
+  "card_description": "7-card zero-helper Home Assistant visual telemetry suite (Bar, Gauge, Sparkline, Radial, Stat, Stack & Bullet) with 2D/3D styling and 3-tier severity coloring.",
+  "version": "1.1.0",
+  "github_owner": "neural-tinker",
+  "repo_name": "prism-metrics",
+  "repo_url": "https://github.com/neural-tinker/prism-metrics",
+  "pages_url": "https://neural-tinker.github.io/prism-metrics/",
+  "bundles": [
+    {
+      "tag": "prism-metrics",
+      "title": "Prism Metrics",
+      "candidates": [
+        "./prism-metrics.js",
+        "../prism-metrics.js"
+      ]
+    }
+  ],
+  "extra_entities": {}
+}

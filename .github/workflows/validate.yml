@@ -30,9 +30,10 @@ jobs:
         with:
           node-version: "22"
 
-      - name: Check ES module syntax & HACS manifest
+      - name: Check ES module syntax, static sandbox & HACS manifest
         run: |
           node --check --input-type=module < "prism-metrics.js"
+          node --check --input-type=module < "docs/sandbox-harness.js"
           node -e '
             const fs = require("node:fs");
             const path = require("node:path");
@@ -42,6 +43,15 @@ jobs:
             }
             if (!fs.existsSync("LICENSE")) {
               throw new Error("Missing LICENSE file");
+            }
+            for (const sbxFile of ["docs/.nojekyll", "docs/index.html", "docs/sandbox-harness.js", "docs/sandbox-config.json", ".github/workflows/pages.yml"]) {
+              if (!fs.existsSync(sbxFile)) {
+                throw new Error("Missing static sandbox deliverable: " + sbxFile);
+              }
+            }
+            const sbxCfg = JSON.parse(fs.readFileSync("docs/sandbox-config.json", "utf8"));
+            if (sbxCfg.slug !== "prism-metrics" || sbxCfg.target_type !== "card") {
+              throw new Error("Invalid docs/sandbox-config.json metadata: " + JSON.stringify(sbxCfg));
             }
             const readme = fs.readFileSync("README.md", "utf8");
             const relDist = [...readme.matchAll(/\]\((\.?\/dist\/[^)]+)\)/g)].map((m) => m[1]);
