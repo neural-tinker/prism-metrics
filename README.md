@@ -3,7 +3,7 @@
 [![HACS Custom](https://img.shields.io/badge/HACS-Pending%20Approval%20(Custom%20Repo)-f59e0b.svg?style=flat-square)](https://www.hacs.xyz/)
 [![Live Sandbox](https://img.shields.io/badge/Live%20Sandbox-GitHub%20Pages-0ea5e9.svg?style=flat-square)](https://neural-tinker.github.io/prism-metrics/)
 [![Zero Helpers](https://img.shields.io/badge/Home%20Assistant-Zero%20Helpers-18BCF2.svg?style=flat-square)](https://www.home-assistant.io/)
-[![Version](https://img.shields.io/badge/version-v1.1.0-10b981.svg?style=flat-square)](./CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-v1.1.1-10b981.svg?style=flat-square)](./CHANGELOG.md)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg?style=flat-square)](./LICENSE)
 
 7-card zero-helper Home Assistant visual telemetry suite (Bar, Gauge, Sparkline, Radial, Stat, Stack & Bullet) with 2D/3D styling and 3-tier severity coloring.
@@ -65,7 +65,7 @@ Automatic edge-to-edge viewport scaling in Home Assistant Panel views and Google
 
 1. Download `prism-metrics.js` from the [latest release](https://github.com/neural-tinker/prism-metrics/releases/latest) and copy it to `<config>/www/community/prism-metrics/prism-metrics.js`.
 2. In Home Assistant, go to **Settings → Dashboards → ⋮ (top right) → Resources** and add:
-   - **URL:** `/local/community/prism-metrics/prism-metrics.js?v=1.1.0`
+   - **URL:** `/local/community/prism-metrics/prism-metrics.js?v=1.1.1`
    - **Resource type:** `JavaScript Module`
 
 ### Option 2: HACS / Home Assistant Marketplace — Custom Repository *(Pending Default Catalog Approval)*

@@ -1,6 +1,6 @@
 /*!
  * Prism Metrics (prism-metrics)
- * @version 1.1.0
+ * @version 1.1.1
  * @author neural-tinker
  * @license MIT
  * Copyright (c) 2026 neural-tinker
@@ -11,7 +11,7 @@ const SUITE_TAG = "prism-metrics";
 const PRIMARY_CARD_TAG = "prism-bar";
 const SUITE_TITLE = "Prism Metrics";
 const CARD_TITLE = "Prism Metrics";
-const CARD_VERSION = "1.1.0";
+const CARD_VERSION = "1.1.1";
 const CARD_DESCRIPTION = "7-card zero-helper Home Assistant visual telemetry suite (Bar, Gauge, Sparkline, Radial, Stat, Stack & Bullet) with 2D/3D styling and 3-tier severity coloring.";
 const ASSET_BASE_URL = `/local/cards/${SUITE_TAG}/assets`;
 const SAVE_DEBOUNCE_MS = 400;
@@ -197,6 +197,16 @@ const MDI_ICON_PATHS = Object.freeze({
     "M8 6A1 1 0 1 1 7 7A1 1 0 0 1 8 6M12 6A1 1 0 1 1 11 7A1 1 0 0 1 12 6M16 6A1 1 0 1 1 15 7A1 1 0 0 1 16 6M4 4H20A2 2 0 0 1 22 6V20A2 2 0 0 1 20 22H4A2 2 0 0 1 2 20V6A2 2 0 0 1 4 4M4 10V20H20V10H4M6 12H18V18H6V12Z",
   "mdi:bullseye-arrow":
     "M12 2A10 10 0 0 0 2 12A10 10 0 0 0 12 22A10 10 0 0 0 22 12H20A8 8 0 0 1 12 20A8 8 0 0 1 4 12A8 8 0 0 1 12 4V2M12 6A6 6 0 0 0 6 12A6 6 0 0 0 12 18A6 6 0 0 0 18 12H16A4 4 0 0 1 12 16A4 4 0 0 1 8 12A4 4 0 0 1 12 8V6M19 2L15 6L16.4 7.4L13.18 10.62C12.82 10.24 12.43 10 12 10A2 2 0 0 0 10 12A2 2 0 0 0 12 14A2 2 0 0 0 14 12C14 11.57 13.76 11.18 13.38 10.82L16.6 7.6L18 9L22 5L19 2Z",
+  "mdi:ceiling-light":
+    "M8 9H16L21 16H3L8 9M11 2H13V7H11V2M12 19A3 3 0 0 0 15 16H9A3 3 0 0 0 12 19Z",
+  "mdi:motion-sensor":
+    "M10 2A2 2 0 0 1 12 4A2 2 0 0 1 10 6A2 2 0 0 1 8 4A2 2 0 0 1 10 2M15.89 8.11C15.5 7.72 14.83 7 13.53 7H11C9.6 7 8.5 5.9 8.5 4.5H7C7 6.45 8.27 8.1 10 8.7V13.5L7.2 16.3L8.6 17.7L12 14.3V10H13.1L15.1 12H18V10.5H15.8L14.5 9.2M18.5 3.5L17.4 4.6C18.4 5.6 19 7 19 8.5H20.5C20.5 6.6 19.7 4.8 18.5 3.5M16.3 5.7L15.2 6.8C15.7 7.3 16 8 16 8.5H17.5C17.5 7.4 17 6.4 16.3 5.7Z",
+  "mdi:speaker-wireless":
+    "M12 12A3 3 0 0 0 9 15A3 3 0 0 0 12 18A3 3 0 0 0 15 15A3 3 0 0 0 12 12M12 20A5 5 0 0 1 7 15A5 5 0 0 1 12 10A5 5 0 0 1 17 15A5 5 0 0 1 12 20M12 4A2 2 0 0 1 14 6A2 2 0 0 1 12 8C10.89 8 10 7.1 10 6C10 4.89 10.89 4 12 4M17 2H7C5.89 2 5 2.89 5 4V20A2 2 0 0 0 7 22H17A2 2 0 0 0 19 20V4C19 2.89 18.1 2 17 2Z",
+  "mdi:weather-partly-cloudy":
+    "M12.74 5.47C15.1 6.5 16.35 9.03 15.92 11.46C17.19 12.56 18 14.19 18 16V16.17C19.65 16.58 21 18.14 21 20A4 4 0 0 1 17 24H6A5 5 0 0 1 1 19C1 16.36 3.06 14.22 5.65 14.03C6.63 11.67 8.95 10 11.67 10C12.35 10 13 10.11 13.62 10.31C13.86 8.7 13 7.05 11.45 6.37C9.9 5.69 8.1 6.24 7.21 7.64L5.53 6.57C7 4.24 10.03 4.29 12.74 5.47M12 2L13.09 4.26L15.5 4.63L13.75 6.34L14.18 8.75L12 7.61L9.82 8.75L10.25 6.34L8.5 4.63L10.91 4.26L12 2Z",
+  "mdi:white-balance-sunny":
+    "M3.55 19.09L4.96 20.5L6.76 18.71L5.34 17.29M12 6C8.69 6 6 8.69 6 12S8.69 18 12 18 18 15.31 18 12C18 8.68 15.31 6 12 6M20 13H23V11H20M17.24 18.71L19.04 20.5L20.45 19.09L18.66 17.29M20.45 5L19.04 3.6L17.24 5.39L18.66 6.81M13 1H11V4H13M6.76 5.39L4.96 3.6L3.55 5L5.34 6.81L6.76 5.39M1 13H4V11H1M13 20H11V23H13",
 });
 
 /**
@@ -1778,6 +1788,21 @@ const PrismCore = Object.freeze({
   inferDefaultIcon(deviceClass, domain, unit) {
     const dc = String(deviceClass || "").toLowerCase();
     const u = String(unit || "").trim();
+    if (domain === "weather") {
+      return "mdi:weather-partly-cloudy";
+    }
+    if (domain === "sun") {
+      return "mdi:white-balance-sunny";
+    }
+    if (domain === "light") {
+      return "mdi:ceiling-light";
+    }
+    if (domain === "media_player") {
+      return "mdi:speaker-wireless";
+    }
+    if (domain === "binary_sensor") {
+      return "mdi:motion-sensor";
+    }
     if (dc === "temperature" || u === "°C" || u === "°F" || domain === "climate") {
       return "mdi:thermometer";
     }
@@ -1818,6 +1843,9 @@ const PrismCore = Object.freeze({
     if (dc === "battery" || dc === "humidity" || dc === "moisture" || dc === "power_factor" || u === "%") {
       min = min ?? 0;
       max = max ?? 100;
+    } else if (u === "°") {
+      min = min ?? -90;
+      max = max ?? 90;
     } else if (dc === "temperature" || u === "°C") {
       min = min ?? -10;
       max = max ?? 40;
@@ -1895,17 +1923,34 @@ const PrismCore = Object.freeze({
 
     if (entityId) {
       if (stateObj) {
-        if (itemCfg.attribute && attrs[itemCfg.attribute] !== undefined) {
-          numericValue = toOptionalNumber(attrs[itemCfg.attribute]);
-        } else {
-          numericValue = toOptionalNumber(stateObj.state);
-          if (numericValue === null && domain === "climate") {
-            numericValue = toOptionalNumber(attrs.current_temperature);
-          } else if (numericValue === null && domain === "weather") {
-            numericValue = toOptionalNumber(attrs.temperature);
-          } else if (numericValue === null && domain === "light" && attrs.brightness !== undefined) {
-            const br = toOptionalNumber(attrs.brightness);
-            numericValue = br !== null ? Math.round((br / 255) * 100) : stateObj.state === "on" ? 100 : 0;
+        const stLower = String(stateObj.state ?? "").trim().toLowerCase();
+        const isUnavailState = stLower === "" || stLower === "unavailable" || stLower === "unknown";
+        if (!isUnavailState) {
+          if (itemCfg.attribute && attrs[itemCfg.attribute] !== undefined) {
+            numericValue = toOptionalNumber(attrs[itemCfg.attribute]);
+          } else {
+            numericValue = toOptionalNumber(stateObj.state);
+            if (numericValue === null && domain === "climate") {
+              numericValue = toOptionalNumber(attrs.current_temperature ?? attrs.temperature);
+            } else if (numericValue === null && domain === "weather") {
+              numericValue = toOptionalNumber(attrs.temperature);
+            } else if (numericValue === null && domain === "light") {
+              if (stLower === "off") {
+                numericValue = 0;
+              } else if (attrs.brightness !== undefined) {
+                const br = toOptionalNumber(attrs.brightness);
+                numericValue = br !== null ? Math.round((br / 255) * 100) : stLower === "on" ? 100 : null;
+              } else if (stLower === "on") {
+                numericValue = 100;
+              }
+            } else if (numericValue === null && domain === "sun") {
+              numericValue = toOptionalNumber(attrs.elevation);
+            } else if (numericValue === null && domain === "media_player") {
+              const vol = toOptionalNumber(attrs.volume_level);
+              numericValue = vol !== null ? Math.round(vol * 100) : null;
+            } else if (numericValue === null && (domain === "binary_sensor" || domain === "switch")) {
+              numericValue = stLower === "on" ? 100 : stLower === "off" ? 0 : null;
+            }
           }
         }
         if (numericValue === null) {
@@ -1923,8 +1968,9 @@ const PrismCore = Object.freeze({
     const autoUnit =
       attrs.unit_of_measurement ||
       attrs.temperature_unit ||
-      (domain === "climate" ? hass?.config?.unit_system?.temperature || "°C" : "") ||
-      (domain === "light" ? "%" : "");
+      (domain === "climate" || domain === "weather" ? hass?.config?.unit_system?.temperature || "°C" : "") ||
+      (domain === "sun" ? "°" : "") ||
+      (domain === "light" || domain === "media_player" || domain === "binary_sensor" || domain === "switch" ? "%" : "");
 
     const unit =
       itemCfg.unit === "none"
@@ -2989,6 +3035,15 @@ class PrismBaseEditor extends HTMLElement {
         select:focus {
           border-color: var(--primary-color, #03a9f4);
         }
+        input[type="text"]:focus-visible,
+        input[type="number"]:focus-visible,
+        input[type="range"]:focus-visible,
+        input[type="checkbox"]:focus-visible,
+        select:focus-visible,
+        button:focus-visible {
+          outline: 2px solid var(--primary-color, #03a9f4);
+          outline-offset: 2px;
+        }
         input[type="range"] {
           width: 100%;
           accent-color: var(--primary-color, #03a9f4);
@@ -3009,12 +3064,150 @@ class PrismBaseEditor extends HTMLElement {
           display: block;
           width: 100%;
           min-width: 0;
+          position: relative;
         }
         .ha-picker-slot ha-selector,
         .ha-picker-slot ha-entity-picker,
         .ha-picker-slot ha-icon-picker {
           display: block;
           width: 100%;
+        }
+        .prism-combo {
+          position: relative;
+          width: 100%;
+        }
+        .prism-combo-input-wrap {
+          position: relative;
+          display: flex;
+          align-items: center;
+          width: 100%;
+        }
+        .prism-combo-input-wrap input[type="text"] {
+          padding-inline-end: 50px;
+        }
+        .prism-combo-actions {
+          position: absolute;
+          inset-inline-end: 4px;
+          top: 50%;
+          transform: translateY(-50%);
+          display: inline-flex;
+          align-items: center;
+          gap: 2px;
+        }
+        .prism-combo-btn {
+          appearance: none;
+          border: none;
+          background: transparent;
+          color: var(--secondary-text-color, #727272);
+          width: 22px;
+          height: 22px;
+          border-radius: 5px;
+          padding: 0;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          font-size: 13px;
+          line-height: 1;
+          cursor: pointer;
+        }
+        .prism-combo-btn:hover {
+          background: var(--secondary-background-color, rgba(0, 0, 0, 0.06));
+          color: var(--primary-text-color, #212121);
+        }
+        .prism-combo-btn[hidden] {
+          display: none;
+        }
+        .prism-combo-menu {
+          display: none;
+          position: absolute;
+          top: calc(100% + 4px);
+          inset-inline: 0;
+          max-height: 220px;
+          overflow-y: auto;
+          z-index: 80;
+          padding: 4px;
+          border-radius: 9px;
+          border: 1px solid var(--ha-card-border-color, var(--divider-color, rgba(0, 0, 0, 0.18)));
+          background: var(--ha-card-background, var(--card-background-color, #ffffff));
+          box-shadow: 0 8px 22px rgba(0, 0, 0, 0.22);
+        }
+        .prism-combo-menu[data-open="true"] {
+          display: block;
+        }
+        .prism-combo-option {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 8px;
+          padding: 6px 8px;
+          border-radius: 6px;
+          cursor: pointer;
+          color: var(--primary-text-color, #212121);
+        }
+        .prism-combo-option:hover,
+        .prism-combo-option[data-active="true"] {
+          background: color-mix(in srgb, var(--primary-color, #03a9f4) 14%, transparent);
+        }
+        .prism-combo-option[data-selected="true"] {
+          background: color-mix(in srgb, var(--primary-color, #03a9f4) 20%, transparent);
+        }
+        .prism-combo-opt-left {
+          display: flex;
+          align-items: center;
+          gap: 8px;
+          min-width: 0;
+          flex: 1;
+        }
+        .prism-combo-opt-icon {
+          width: 18px;
+          height: 18px;
+          flex-shrink: 0;
+          color: var(--state-icon-color, var(--primary-color, #03a9f4));
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+        }
+        .prism-combo-opt-icon svg {
+          width: 18px;
+          height: 18px;
+          fill: currentColor;
+        }
+        .prism-combo-opt-text {
+          display: flex;
+          flex-direction: column;
+          min-width: 0;
+        }
+        .prism-combo-opt-title {
+          font-size: 12px;
+          font-weight: 600;
+          color: var(--primary-text-color, #212121);
+          white-space: nowrap;
+          overflow: hidden;
+          text-overflow: ellipsis;
+        }
+        .prism-combo-opt-sub {
+          font-size: 10.5px;
+          color: var(--secondary-text-color, #727272);
+          font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+          white-space: nowrap;
+          overflow: hidden;
+          text-overflow: ellipsis;
+        }
+        .prism-combo-opt-badge {
+          font-size: 10.5px;
+          font-weight: 600;
+          font-variant-numeric: tabular-nums;
+          padding: 2px 6px;
+          border-radius: 999px;
+          background: var(--secondary-background-color, rgba(0, 0, 0, 0.06));
+          color: var(--secondary-text-color, #727272);
+          white-space: nowrap;
+          flex-shrink: 0;
+        }
+        .prism-combo-empty {
+          padding: 8px 10px;
+          font-size: 11.5px;
+          color: var(--secondary-text-color, #727272);
         }
         .toggle-strip {
           display: grid;
@@ -3215,15 +3408,367 @@ class PrismBaseEditor extends HTMLElement {
     }
   }
 
+  _hasHaContextProvider() {
+    if (!this.isConnected) return false;
+    let node = this;
+    while (node) {
+      if (node.tagName === "HOME-ASSISTANT") return true;
+      node = node.parentElement || node.getRootNode?.()?.host || null;
+    }
+    return false;
+  }
+
   _canUseNativeHaSelectors() {
-    return (
-      Boolean(this._hass) &&
-      typeof customElements !== "undefined" &&
-      Boolean(
-        customElements.get("ha-selector") ||
-          (customElements.get("ha-entity-picker") && customElements.get("ha-icon-picker"))
-      )
-    );
+    if (!this._hass || typeof customElements === "undefined" || !this.isConnected) {
+      return false;
+    }
+    const HaSelectorCtor = customElements.get("ha-selector");
+    const HaEntityPickerCtor = customElements.get("ha-entity-picker");
+    const HaIconPickerCtor = customElements.get("ha-icon-picker");
+    if (!HaSelectorCtor && !(HaEntityPickerCtor && HaIconPickerCtor)) {
+      return false;
+    }
+    // Static sandbox shims forward `.hass` directly without requiring `<home-assistant>` Lit Context;
+    // real HA 2026.12+ `<ha-generic-picker>` requires an ancestor `<home-assistant>` context provider.
+    if (HaSelectorCtor?.isForgeSandboxShim || HaEntityPickerCtor?.isForgeSandboxShim) {
+      return true;
+    }
+    return this._hasHaContextProvider();
+  }
+
+  _getFallbackPickerCandidates(kind, rawQuery, isFiltering) {
+    const needle = isFiltering ? String(rawQuery || "").trim().toLowerCase() : "";
+
+    if (kind === "icon") {
+      return Object.keys(MDI_ICON_PATHS)
+        .filter((iconId) => !needle || iconId.toLowerCase().includes(needle))
+        .map((iconId) => ({
+          value: iconId,
+          title: iconId,
+          subtitle: iconId.replace(/^mdi:/, "").replace(/-/g, " "),
+          icon: iconId,
+          badge: "",
+        }));
+    }
+
+    const states = this._hass?.states || {};
+    const domainPriority = {
+      sensor: 0,
+      climate: 1,
+      weather: 2,
+      number: 3,
+      counter: 4,
+      light: 5,
+      sun: 6,
+      media_player: 7,
+      binary_sensor: 8,
+      switch: 9,
+    };
+
+    const items = [];
+    for (const [entId, st] of Object.entries(states)) {
+      if (!entId || !st) continue;
+      const domain = entId.includes(".") ? entId.split(".")[0] : "";
+      const attrs = st.attributes || {};
+      const friendly = attrs.friendly_name || PrismCore.humanizeEntityId(entId);
+      const unit = attrs.unit_of_measurement || attrs.temperature_unit || "";
+      const icon = attrs.icon || PrismCore.inferDefaultIcon(attrs.device_class, domain, unit);
+
+      let badge = String(st.state ?? "");
+      if (domain === "climate" && attrs.current_temperature !== undefined) {
+        badge = `${attrs.current_temperature} ${unit || this._hass?.config?.unit_system?.temperature || "°C"}`;
+      } else if (domain === "weather" && attrs.temperature !== undefined) {
+        badge = `${attrs.temperature} ${unit || "°C"}`;
+      } else if (domain === "light" && st.state === "on" && attrs.brightness !== undefined) {
+        badge = `${Math.round((Number(attrs.brightness) / 255) * 100)}%`;
+      } else if (domain === "sun" && attrs.elevation !== undefined) {
+        badge = `${attrs.elevation}°`;
+      } else if (domain === "media_player" && attrs.volume_level !== undefined) {
+        badge = `${Math.round(Number(attrs.volume_level) * 100)}%`;
+      } else if (unit && !Number.isNaN(Number(st.state))) {
+        badge = `${st.state} ${unit}`;
+      } else if (typeof this._hass?.formatEntityState === "function") {
+        try {
+          badge = this._hass.formatEntityState(st);
+        } catch (_) {}
+      }
+
+      if (needle) {
+        const haystack = `${entId} ${friendly} ${domain} ${attrs.device_class || ""} ${unit} ${badge}`.toLowerCase();
+        if (!haystack.includes(needle)) continue;
+      }
+
+      items.push({
+        value: entId,
+        title: friendly,
+        subtitle: entId,
+        icon,
+        badge,
+        rank: domainPriority[domain] ?? 10,
+      });
+    }
+
+    items.sort((a, b) => a.rank - b.rank || a.title.localeCompare(b.title));
+    return items.slice(0, 60);
+  }
+
+  _mountFallbackCombobox(slotEl, kind, idx, initialValue) {
+    const esc = (s) =>
+      String(s ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+
+    const iconSvgFor = (iconName) => {
+      const path = MDI_ICON_PATHS[iconName] || MDI_ICON_PATHS["mdi:gauge"];
+      return `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg>`;
+    };
+
+    const listId = `prism-combo-list-${kind}-${idx}`;
+    const wrap = document.createElement("div");
+    wrap.className = "prism-combo";
+    wrap.dataset.fallbackPicker = kind;
+    wrap.innerHTML = `
+      <div class="prism-combo-input-wrap">
+        <input
+          type="text"
+          role="combobox"
+          autocomplete="off"
+          spellcheck="false"
+          aria-autocomplete="list"
+          aria-expanded="false"
+          aria-controls="${listId}"
+          aria-label="${kind === "entity" ? `Entity ${idx + 1}` : `Icon ${idx + 1}`}"
+          data-entity-field="${kind}"
+          placeholder="${kind === "entity" ? "Search or select entity..." : "Search icon (e.g. mdi:gauge)..."}"
+        />
+        <div class="prism-combo-actions">
+          <button type="button" class="prism-combo-btn" data-role="combo-clear" aria-label="Clear ${kind}" tabindex="-1">&times;</button>
+          <button type="button" class="prism-combo-btn" data-role="combo-toggle" aria-label="Toggle ${kind} suggestions" tabindex="-1">&#9662;</button>
+        </div>
+      </div>
+      <div class="prism-combo-menu" id="${listId}" role="listbox" data-open="false"></div>
+    `;
+
+    const input = wrap.querySelector("input");
+    const clearBtn = wrap.querySelector('[data-role="combo-clear"]');
+    const toggleBtn = wrap.querySelector('[data-role="combo-toggle"]');
+    const menu = wrap.querySelector(".prism-combo-menu");
+
+    let committedValue = String(initialValue || "");
+    let isOpen = false;
+    let isFiltering = false;
+    let activeIdx = -1;
+    let currentOptions = [];
+
+    input.value = committedValue;
+    clearBtn.hidden = !committedValue;
+
+    const commitSelection = (nextVal) => {
+      const clean = String(nextVal || "").trim();
+      committedValue = clean;
+      input.value = clean;
+      clearBtn.hidden = !clean;
+      isFiltering = false;
+      closeMenu();
+      const curCfgVal = String(this._config?.entities?.[idx]?.[kind] || "");
+      if (clean !== curCfgVal) {
+        this._updateEntityField(idx, kind, clean);
+      }
+    };
+
+    const renderMenu = () => {
+      currentOptions = this._getFallbackPickerCandidates(kind, input.value, isFiltering);
+      if (activeIdx >= currentOptions.length) {
+        activeIdx = currentOptions.length - 1;
+      }
+      if (currentOptions.length === 0) {
+        const emptyHint =
+          kind === "entity" && Object.keys(this._hass?.states || {}).length === 0
+            ? "No Home Assistant entities available — enter an entity ID manually."
+            : `No matching ${kind === "entity" ? "entities" : "icons"} — press Enter to use custom ID.`;
+        menu.innerHTML = `<div class="prism-combo-empty">${esc(emptyHint)}</div>`;
+        return;
+      }
+
+      menu.innerHTML = currentOptions
+        .map(
+          (opt, oIdx) => `
+            <div
+              class="prism-combo-option"
+              role="option"
+              data-opt-idx="${oIdx}"
+              data-option-value="${esc(opt.value)}"
+              data-active="${oIdx === activeIdx}"
+              data-selected="${opt.value === committedValue}"
+              aria-selected="${opt.value === committedValue}"
+            >
+              <div class="prism-combo-opt-left">
+                <span class="prism-combo-opt-icon">${iconSvgFor(opt.icon)}</span>
+                <div class="prism-combo-opt-text">
+                  <span class="prism-combo-opt-title">${esc(opt.title)}</span>
+                  <span class="prism-combo-opt-sub">${esc(opt.subtitle)}</span>
+                </div>
+              </div>
+              ${opt.badge ? `<span class="prism-combo-opt-badge">${esc(opt.badge)}</span>` : ""}
+            </div>
+          `
+        )
+        .join("");
+
+      for (const optEl of menu.querySelectorAll(".prism-combo-option")) {
+        optEl.addEventListener("mousedown", (ev) => {
+          ev.preventDefault();
+          const chosen = currentOptions[Number(optEl.dataset.optIdx)];
+          if (chosen) {
+            commitSelection(chosen.value);
+          }
+        });
+      }
+    };
+
+    const openMenu = (filtering = false) => {
+      isOpen = true;
+      isFiltering = filtering;
+      menu.dataset.open = "true";
+      input.setAttribute("aria-expanded", "true");
+      renderMenu();
+    };
+
+    function closeMenu() {
+      isOpen = false;
+      activeIdx = -1;
+      menu.dataset.open = "false";
+      input.setAttribute("aria-expanded", "false");
+    }
+
+    input.addEventListener("focus", () => {
+      openMenu(false);
+    });
+
+    input.addEventListener("click", () => {
+      if (!isOpen) {
+        openMenu(false);
+      }
+    });
+
+    input.addEventListener("input", () => {
+      const trimmed = input.value.trim();
+      clearBtn.hidden = !trimmed;
+      activeIdx = 0;
+      openMenu(true);
+
+      if (trimmed === "") {
+        committedValue = "";
+        const curCfgVal = String(this._config?.entities?.[idx]?.[kind] || "");
+        if (curCfgVal !== "") {
+          this._updateEntityField(idx, kind, "");
+        }
+      } else if (
+        (kind === "entity" && this._hass?.states?.[trimmed]) ||
+        (kind === "icon" && Object.prototype.hasOwnProperty.call(MDI_ICON_PATHS, trimmed))
+      ) {
+        committedValue = trimmed;
+        const curCfgVal = String(this._config?.entities?.[idx]?.[kind] || "");
+        if (curCfgVal !== trimmed) {
+          this._updateEntityField(idx, kind, trimmed);
+        }
+      }
+    });
+
+    input.addEventListener("keydown", (ev) => {
+      if (ev.key === "ArrowDown") {
+        ev.preventDefault();
+        if (!isOpen) {
+          openMenu(isFiltering);
+        }
+        if (currentOptions.length > 0) {
+          activeIdx = (activeIdx + 1) % currentOptions.length;
+          renderMenu();
+          menu.querySelector(`[data-opt-idx="${activeIdx}"]`)?.scrollIntoView({ block: "nearest" });
+        }
+      } else if (ev.key === "ArrowUp") {
+        ev.preventDefault();
+        if (!isOpen) {
+          openMenu(isFiltering);
+        }
+        if (currentOptions.length > 0) {
+          activeIdx = activeIdx <= 0 ? currentOptions.length - 1 : activeIdx - 1;
+          renderMenu();
+          menu.querySelector(`[data-opt-idx="${activeIdx}"]`)?.scrollIntoView({ block: "nearest" });
+        }
+      } else if (ev.key === "Enter") {
+        ev.preventDefault();
+        if (isOpen && activeIdx >= 0 && currentOptions[activeIdx]) {
+          commitSelection(currentOptions[activeIdx].value);
+        } else {
+          commitSelection(input.value);
+        }
+      } else if (ev.key === "Escape" && isOpen) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        input.value = committedValue;
+        clearBtn.hidden = !committedValue;
+        isFiltering = false;
+        closeMenu();
+      }
+    });
+
+    input.addEventListener("blur", () => {
+      const trimmed = input.value.trim();
+      const looksValidCustom =
+        trimmed === "" ||
+        (kind === "entity"
+          ? /^[a-z0-9_]+\.[a-z0-9_]+$/i.test(trimmed)
+          : /^mdi:[a-z0-9-]+$/i.test(trimmed));
+      closeMenu();
+      isFiltering = false;
+      if (trimmed !== committedValue && looksValidCustom) {
+        commitSelection(trimmed);
+      } else {
+        input.value = committedValue;
+        clearBtn.hidden = !committedValue;
+      }
+    });
+
+    clearBtn.addEventListener("mousedown", (ev) => {
+      ev.preventDefault();
+    });
+    clearBtn.addEventListener("click", () => {
+      committedValue = "";
+      input.value = "";
+      clearBtn.hidden = true;
+      this._updateEntityField(idx, kind, "");
+      input.focus();
+      openMenu(false);
+    });
+
+    toggleBtn.addEventListener("mousedown", (ev) => {
+      ev.preventDefault();
+    });
+    toggleBtn.addEventListener("click", () => {
+      if (isOpen) {
+        closeMenu();
+      } else {
+        input.focus();
+        openMenu(false);
+      }
+    });
+
+    slotEl._syncFallbackPicker = (desiredVal) => {
+      const nextStr = String(desiredVal || "");
+      committedValue = nextStr;
+      if (this.shadowRoot?.activeElement !== input) {
+        input.value = nextStr;
+        clearBtn.hidden = !nextStr;
+      }
+      if (isOpen) {
+        renderMenu();
+      }
+    };
+
+    slotEl.appendChild(wrap);
   }
 
   _mountPickerIntoSlot(slotEl, kind, idx, initialValue) {
@@ -3235,6 +3780,7 @@ class PrismBaseEditor extends HTMLElement {
     }
 
     slotEl.innerHTML = "";
+    delete slotEl._syncFallbackPicker;
     slotEl.dataset.mountedMode = desiredMode;
 
     if (useNative && customElements.get("ha-selector")) {
@@ -3275,15 +3821,7 @@ class PrismBaseEditor extends HTMLElement {
       return;
     }
 
-    const fallbackInput = document.createElement("input");
-    fallbackInput.type = "text";
-    fallbackInput.dataset.entityField = kind;
-    fallbackInput.placeholder = kind === "entity" ? "Select entity..." : "mdi:gauge";
-    fallbackInput.value = initialValue || "";
-    fallbackInput.addEventListener("input", () => {
-      this._updateEntityField(idx, kind, fallbackInput.value);
-    });
-    slotEl.appendChild(fallbackInput);
+    this._mountFallbackCombobox(slotEl, kind, idx, initialValue);
   }
 
   _upgradeHaPickerSlots() {
@@ -3312,14 +3850,19 @@ class PrismBaseEditor extends HTMLElement {
       const cardEl = listEl.querySelector(`[data-entity-idx="${idx}"]`);
       if (!cardEl) return;
       for (const kind of ["entity", "icon"]) {
-        const pickerEl = cardEl.querySelector(`[data-ha-picker="${kind}"]`);
-        if (!pickerEl) continue;
-        if (this._hass && pickerEl.hass !== this._hass) {
-          pickerEl.hass = this._hass;
-        }
         const desiredVal = item[kind] || "";
-        if ((pickerEl.value || "") !== desiredVal) {
-          pickerEl.value = desiredVal;
+        const pickerEl = cardEl.querySelector(`[data-ha-picker="${kind}"]`);
+        if (pickerEl) {
+          if (this._hass && pickerEl.hass !== this._hass) {
+            pickerEl.hass = this._hass;
+          }
+          if ((pickerEl.value || "") !== desiredVal) {
+            pickerEl.value = desiredVal;
+          }
+        }
+        const slotEl = cardEl.querySelector(`[data-picker-slot="${kind}"]`);
+        if (slotEl && typeof slotEl._syncFallbackPicker === "function") {
+          slotEl._syncFallbackPicker(desiredVal);
         }
       }
     });
@@ -3718,10 +4261,27 @@ class PrismBaseEditor extends HTMLElement {
   _updateEntityField(index, field, value) {
     const nextEntities = deepClone(this._config.entities || []);
     if (!nextEntities[index]) return;
+    const wasStarterDemoStub =
+      !nextEntities[index].entity &&
+      nextEntities[index].preview_value !== null &&
+      nextEntities[index].preview_value !== undefined;
     nextEntities[index][field] = value;
 
     if (field === "entity" && value) {
       nextEntities[index].preview_value = null;
+      if (wasStarterDemoStub) {
+        nextEntities[index].name = "";
+        nextEntities[index].unit = "";
+        nextEntities[index].icon = "";
+        nextEntities[index].min = null;
+        nextEntities[index].max = null;
+        nextEntities[index].target = null;
+        nextEntities[index].decimals = null;
+        nextEntities[index].threshold_unit = "percent";
+        nextEntities[index].warning_threshold = 60;
+        nextEntities[index].critical_threshold = 85;
+        nextEntities[index].invert_severity = false;
+      }
     }
 
     const nextConfig = normalizeConfig(
