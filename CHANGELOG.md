@@ -4,6 +4,17 @@ All notable changes to **Prism Metrics** (`prism-metrics`) are documented in thi
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.3] - 2026-12-13
+
+### Added
+- Native **Home Assistant Companion App Haptics** (`haptics: true` by default, zero audio) across all 8 suite elements and editors with a `"Haptic Feedback"` toggle in `<prism-*-editor>`.
+- Searchable `hass.states`-backed Shadow DOM Entity & MDI Icon combobox fallback alongside native Home Assistant `<ha-selector>` pickers so editors work seamlessly in both Home Assistant Core and static GitHub Pages sandboxes.
+- Upgraded the static GitHub Pages interactive demo (`docs/`) with all 8 suite cards, domain telemetry sensors, quick-switch presets, and an offline live telemetry simulator.
+
+### Changed
+- Switched HACS installation documentation to **Default Catalog** mode following `hacs/default` approval.
+- Hardened DOM XSS safety and verified 100% `WB-*` Well-Behaved Card compliance across all 8 registered custom elements.
+
 ## [1.1.1] - 2026-12-08
 
 ### Added

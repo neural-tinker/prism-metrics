@@ -32,7 +32,8 @@ function escapeSandboxHtml(str) {
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
 }
 
 /* -------------------------------------------------------------------------- */
@@ -2303,9 +2304,9 @@ async function bootstrapSandbox() {
         .slice(0, 30)
         .map(
           (item) =>
-            `<div class="sbx-log-item"><strong>[${item.ts}] ${item.kind}:</strong> ${String(item.detail)
-              .replace(/&/g, "&amp;")
-              .replace(/</g, "&lt;")}</div>`
+            `<div class="sbx-log-item"><strong>[${escapeSandboxHtml(item.ts)}] ${escapeSandboxHtml(
+              item.kind
+            )}:</strong> ${escapeSandboxHtml(item.detail)}</div>`
         )
         .join("");
     }
@@ -2314,6 +2315,10 @@ async function bootstrapSandbox() {
   document.getElementById("sbx-clear-log-btn")?.addEventListener("click", () => {
     callLog.length = 0;
     if (logListEl) logListEl.innerHTML = "";
+  });
+
+  window.addEventListener("haptic", (ev) => {
+    pushLog("haptic", String(ev.detail || "light"));
   });
 
   // Update header metadata
@@ -2927,7 +2932,9 @@ async function bootstrapSandbox() {
 
       const editorCol = document.createElement("div");
       editorCol.className = "sbx-editor-card";
-      editorCol.innerHTML = `<h2>Visual Card Editor (&lt;${activeCardTag}-editor&gt;)</h2>`;
+      const editorHeading = document.createElement("h2");
+      editorHeading.textContent = `Visual Card Editor (<${activeCardTag}-editor>)`;
+      editorCol.appendChild(editorHeading);
 
       if (typeof CardCtor.getConfigElement === "function") {
         Promise.resolve(CardCtor.getConfigElement()).then((ed) => {
@@ -2995,19 +3002,19 @@ async function bootstrapSandbox() {
             <div class="sbx-entity-id">light.living_room</div>
           </div>
           <button type="button" class="sbx-chip" data-act="toggle-light" data-active="${light.state === "on"}">
-            ${light.state.toUpperCase()}
+            ${escapeSandboxHtml(light.state.toUpperCase())}
           </button>
         </div>
         <div class="sbx-field-row">
           <span>Brightness</span>
-          <input type="range" min="0" max="255" step="5" value="${light.attributes.brightness ?? 196}" data-act="light-bri" aria-label="Light Brightness" />
-          <span class="sbx-state-badge">${Math.round(((light.attributes.brightness ?? 0) / 255) * 100)}%</span>
+          <input type="range" min="0" max="255" step="5" value="${Number(light.attributes.brightness ?? 196)}" data-act="light-bri" aria-label="Light Brightness" />
+          <span class="sbx-state-badge">${Math.round(((Number(light.attributes.brightness) || 0) / 255) * 100)}%</span>
         </div>
         <div class="sbx-chip-row">
           ${lightPresets
             .map(
               (p, idx) =>
-                `<button type="button" class="sbx-chip" data-act="light-color" data-idx="${idx}">${p.label}</button>`
+                `<button type="button" class="sbx-chip" data-act="light-color" data-idx="${idx}">${escapeSandboxHtml(p.label)}</button>`
             )
             .join("")}
         </div>
@@ -3017,22 +3024,22 @@ async function bootstrapSandbox() {
         <div class="sbx-entity-head">
           <div>
             <div class="sbx-entity-name">2. Weather &amp; Sun</div>
-            <div class="sbx-entity-id">weather.home + sun.sun (${statesMap["sun.sun"]?.state})</div>
+            <div class="sbx-entity-id">weather.home + sun.sun (${escapeSandboxHtml(statesMap["sun.sun"]?.state)})</div>
           </div>
-          <span class="sbx-state-badge">${weather.attributes.temperature}°C</span>
+          <span class="sbx-state-badge">${Number(weather.attributes.temperature) || 0}°C</span>
         </div>
         <div class="sbx-field-row">
           <span>Condition</span>
           <select class="sbx-select" data-act="weather-cond" aria-label="Weather Condition">
             ${weatherConds
-              .map((c) => `<option value="${c}" ${weather.state === c ? "selected" : ""}>${c}</option>`)
+              .map((c) => `<option value="${escapeSandboxHtml(c)}" ${weather.state === c ? "selected" : ""}>${escapeSandboxHtml(c)}</option>`)
               .join("")}
           </select>
         </div>
         <div class="sbx-field-row">
           <span>Temp</span>
-          <input type="range" min="-10" max="42" step="0.5" value="${weather.attributes.temperature}" data-act="weather-temp" aria-label="Outdoor Temperature" />
-          <span>Wind ${weather.attributes.wind_speed} km/h</span>
+          <input type="range" min="-10" max="42" step="0.5" value="${Number(weather.attributes.temperature) || 0}" data-act="weather-temp" aria-label="Outdoor Temperature" />
+          <span>Wind ${Number(weather.attributes.wind_speed) || 0} km/h</span>
         </div>
       </div>
 
@@ -3042,7 +3049,7 @@ async function bootstrapSandbox() {
             <div class="sbx-entity-name">3. Power Telemetry &amp; Occupancy</div>
             <div class="sbx-entity-id">sensor.energy_usage</div>
           </div>
-          <span class="sbx-state-badge">${energy.state === "unavailable" ? "unavailable" : `${energy.state} kW`}</span>
+          <span class="sbx-state-badge">${energy.state === "unavailable" ? "unavailable" : `${escapeSandboxHtml(energy.state)} kW`}</span>
         </div>
         <div class="sbx-field-row">
           <span>Load</span>
@@ -3051,7 +3058,7 @@ async function bootstrapSandbox() {
         <div class="sbx-chip-row">
           <button type="button" class="sbx-chip" data-act="energy-auto" data-active="${Boolean(autoFluctuateTimer)}">Auto-Fluctuate</button>
           <button type="button" class="sbx-chip" data-act="energy-unavail" data-active="${energy.state === "unavailable"}">Unavailable</button>
-          <button type="button" class="sbx-chip" data-act="toggle-motion" data-active="${motion.state === "on"}">Occupancy: ${motion.state}</button>
+          <button type="button" class="sbx-chip" data-act="toggle-motion" data-active="${motion.state === "on"}">Occupancy: ${escapeSandboxHtml(motion.state)}</button>
         </div>
       </div>
 
@@ -3061,16 +3068,16 @@ async function bootstrapSandbox() {
             <div class="sbx-entity-name">4. HVAC Thermostat</div>
             <div class="sbx-entity-id">climate.living_room</div>
           </div>
-          <span class="sbx-state-badge">${climate.attributes.temperature}°C</span>
+          <span class="sbx-state-badge">${Number(climate.attributes.temperature) || 0}°C</span>
         </div>
         <div class="sbx-field-row">
           <span>Mode</span>
           <select class="sbx-select" data-act="climate-mode" aria-label="HVAC Mode">
             ${hvacModes
-              .map((m) => `<option value="${m}" ${climate.state === m ? "selected" : ""}>${m}</option>`)
+              .map((m) => `<option value="${escapeSandboxHtml(m)}" ${climate.state === m ? "selected" : ""}>${escapeSandboxHtml(m)}</option>`)
               .join("")}
           </select>
-          <input type="range" min="16" max="29" step="0.5" value="${climate.attributes.temperature}" data-act="climate-temp" aria-label="Target Temperature" />
+          <input type="range" min="16" max="29" step="0.5" value="${Number(climate.attributes.temperature) || 0}" data-act="climate-temp" aria-label="Target Temperature" />
         </div>
       </div>
 
@@ -3081,12 +3088,12 @@ async function bootstrapSandbox() {
             <div class="sbx-entity-id">media_player.lounge_speaker</div>
           </div>
           <button type="button" class="sbx-chip" data-act="media-toggle" data-active="${media.state === "playing"}">
-            ${media.state}
+            ${escapeSandboxHtml(media.state)}
           </button>
         </div>
         <div class="sbx-field-row">
-          <span>${media.attributes.media_title}</span>
-          <input type="range" min="0" max="1" step="0.05" value="${media.attributes.volume_level}" data-act="media-vol" aria-label="Speaker Volume" />
+          <span>${escapeSandboxHtml(media.attributes.media_title)}</span>
+          <input type="range" min="0" max="1" step="0.05" value="${Number(media.attributes.volume_level) || 0}" data-act="media-vol" aria-label="Speaker Volume" />
         </div>
       </div>
     `;
@@ -3174,29 +3181,27 @@ async function bootstrapSandbox() {
       panel.innerHTML = `
         <div class="sbx-entity-box">
           <div class="sbx-entity-head">
-            <div class="sbx-entity-name">Simulated Python Integration (\`${domain}\`)</div>
-            <span class="sbx-state-badge">rev ${pyBackend.state.revision || 1}</span>
+            <div class="sbx-entity-name">Simulated Python Integration (\`${escapeSandboxHtml(domain)}\`)</div>
+            <span class="sbx-state-badge">rev ${Number(pyBackend.state.revision) || 1}</span>
           </div>
-          <div class="sbx-entity-id">Active WS: ${wsCmds.join(", ")}</div>
+          <div class="sbx-entity-id">Active WS: ${escapeSandboxHtml(wsCmds.join(", "))}</div>
           ${
             domainSvcs.length > 0
               ? `<div class="sbx-chip-row">${domainSvcs
                   .map(
                     (svc) =>
-                      `<button type="button" class="sbx-chip" data-run-svc="${svc}">${domain}.${svc}</button>`
+                      `<button type="button" class="sbx-chip" data-run-svc="${escapeSandboxHtml(svc)}">${escapeSandboxHtml(`${domain}.${svc}`)}</button>`
                   )
                   .join("")}</div>`
               : ""
           }
-          <pre class="sbx-code" data-sandbox-role="integration-store-json">${JSON.stringify(
-            pyBackend.state,
-            null,
-            2
+          <pre class="sbx-code" data-sandbox-role="integration-store-json">${escapeSandboxHtml(
+            JSON.stringify(pyBackend.state, null, 2)
           )}</pre>
         </div>
         <div class="sbx-entity-box">
-          <div class="sbx-entity-name">Active Card Config (\`custom:${activeCardTag}\`)</div>
-          <pre class="sbx-code">${JSON.stringify(activeCfg, null, 2)}</pre>
+          <div class="sbx-entity-name">Active Card Config (\`custom:${escapeSandboxHtml(activeCardTag)}\`)</div>
+          <pre class="sbx-code">${escapeSandboxHtml(JSON.stringify(activeCfg, null, 2))}</pre>
         </div>
       `;
       for (const btn of panel.querySelectorAll("[data-run-svc]")) {
@@ -3210,15 +3215,15 @@ async function bootstrapSandbox() {
       panel.innerHTML = `
         <div class="sbx-entity-box">
           <div class="sbx-entity-head">
-            <div class="sbx-entity-name">Card Config (\`custom:${activeCardTag}\`)</div>
-            <span class="sbx-state-badge">Size: ${cardSize ?? "?"}</span>
+            <div class="sbx-entity-name">Card Config (\`custom:${escapeSandboxHtml(activeCardTag)}\`)</div>
+            <span class="sbx-state-badge">Size: ${escapeSandboxHtml(cardSize ?? "?")}</span>
           </div>
           ${
             gridOpts
-              ? `<div class="sbx-entity-id">getGridOptions(): ${JSON.stringify(gridOpts)}</div>`
+              ? `<div class="sbx-entity-id">getGridOptions(): ${escapeSandboxHtml(JSON.stringify(gridOpts))}</div>`
               : ""
           }
-          <pre class="sbx-code">${JSON.stringify(activeCfg, null, 2)}</pre>
+          <pre class="sbx-code">${escapeSandboxHtml(JSON.stringify(activeCfg, null, 2))}</pre>
         </div>
       `;
     }
@@ -3315,7 +3320,148 @@ async function bootstrapSandbox() {
       activeLayout = layout;
       mountStage();
     },
+    applyPrismPreset(presetId) {
+      const switcher = document.getElementById("sbx-card-switcher");
+      const presets = {
+        "suite-3d": {
+          tag: "prism-metrics",
+          config: { type: "custom:prism-metrics", chart_type: "suite", bar_style: "3d", title: "Prism Metrics Suite" },
+        },
+        "suite-flat": {
+          tag: "prism-metrics",
+          config: { type: "custom:prism-metrics", chart_type: "suite", bar_style: "flat", title: "Prism Metrics (2D Flat)" },
+        },
+        "gauges-live": {
+          tag: "prism-gauge",
+          config: {
+            type: "custom:prism-gauge",
+            title: "Live Climate & Battery Dials",
+            arc_sweep: "240",
+            bar_style: "3d",
+            pointer_style: "needle",
+            columns: 2,
+            entities: [
+              { entity: "sensor.lounge_temperature", name: "Lounge Temp", min: 10, max: 32, target: 21, warning_threshold: 24, critical_threshold: 27, color_mode: "climate" },
+              { entity: "sensor.home_battery_soc", name: "Home Battery", min: 0, max: 100, target: 80, warning_threshold: 40, critical_threshold: 15, invert_severity: true },
+            ],
+          },
+        },
+        "sparkline-24h": {
+          tag: "prism-sparkline",
+          config: {
+            type: "custom:prism-sparkline",
+            title: "24-Hour Telemetry Trends",
+            layout: "rows",
+            bar_style: "3d",
+            hours_to_show: 24,
+            curve_style: "smooth",
+            fill_area: true,
+            show_extrema: true,
+            entities: [
+              { entity: "sensor.lounge_temperature", name: "Lounge Climate", target: 21, warning_threshold: 24, critical_threshold: 27, color_mode: "climate" },
+              { entity: "sensor.net_grid_power", name: "Net Grid Power", min: -4000, max: 4000, bipolar: true, warning_threshold: 2400, critical_threshold: 3400 },
+            ],
+          },
+        },
+        "radial-rings": {
+          tag: "prism-radial",
+          config: {
+            type: "custom:prism-radial",
+            title: "Household Efficiency Rings",
+            radial_mode: "concentric",
+            bar_style: "3d",
+            ring_sweep: "360",
+            ring_thickness: 13,
+            legend_position: "right",
+            entities: [
+              { entity: "sensor.solar_self_sufficiency", name: "Solar Share", unit: "%", warning_threshold: 50, critical_threshold: 25, invert_severity: true },
+              { entity: "sensor.home_battery_soc", name: "Battery SoC", unit: "%", warning_threshold: 40, critical_threshold: 15, invert_severity: true },
+              { entity: "sensor.lounge_humidity", name: "Humidity", unit: "%", warning_threshold: 65, critical_threshold: 80 },
+            ],
+          },
+        },
+        "stack-loads": {
+          tag: "prism-stack",
+          config: {
+            type: "custom:prism-stack",
+            title: "Live Energy Breakdown",
+            orientation: "horizontal",
+            stack_basis: "capacity",
+            capacity_max: 6.0,
+            segment_palette: "distinct",
+            bar_style: "3d",
+            entities: [
+              { entity: "sensor.energy_usage", name: "Main Load", unit: "kW" },
+              { entity: "", name: "HVAC Heat Pump", unit: "kW", preview_value: 1.42 },
+              { entity: "", name: "EV Wallbox", unit: "kW", preview_value: 1.18 },
+            ],
+          },
+        },
+      };
+      const chosen = presets[presetId];
+      if (!chosen) return;
+      activeCardTag = chosen.tag;
+      if (switcher) switcher.value = chosen.tag;
+      const ctor = customElements.get(chosen.tag);
+      const base = ctor && typeof ctor.getStubConfig === "function" ? ctor.getStubConfig() : {};
+      activeCardConfigs[chosen.tag] = {
+        ...base,
+        ...chosen.config,
+        card_id: base.card_id || `${chosen.tag.replace(/-/g, "_")}_demo`,
+      };
+      mountStage();
+      document.querySelectorAll("[data-prism-preset]").forEach((btn) => {
+        btn.setAttribute("aria-pressed", btn.dataset.prismPreset === presetId ? "true" : "false");
+      });
+      pushLog("Preset", `Loaded ${presetId} (${chosen.tag})`);
+    },
   };
+
+  // Wire tailored Prism Metrics preset buttons + offline live telemetry simulator
+  let simTimer = null;
+  let simStep = 0;
+  const simBtn = document.getElementById("prism-sim-toggle");
+  const stopTelemetrySim = () => {
+    if (simTimer) {
+      clearInterval(simTimer);
+      simTimer = null;
+    }
+    if (simBtn) {
+      simBtn.setAttribute("aria-pressed", "false");
+      simBtn.textContent = "▶ Simulate Live Telemetry";
+    }
+  };
+  document.querySelectorAll("[data-prism-preset]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      window.__FORGE_SANDBOX__.applyPrismPreset(btn.dataset.prismPreset);
+    });
+  });
+  simBtn?.addEventListener("click", () => {
+    if (simTimer) {
+      stopTelemetrySim();
+      pushLog("Telemetry Sim", "Paused live offline sensor simulation");
+      return;
+    }
+    simBtn.setAttribute("aria-pressed", "true");
+    simBtn.textContent = "⏸ Pause Telemetry Sim";
+    const tick = () => {
+      simStep += 1;
+      const wave = Math.sin(simStep * 0.65);
+      const temp = (21.8 + wave * 4.2).toFixed(1);
+      const batt = Math.round(52 + Math.cos(simStep * 0.45) * 38);
+      const grid = Math.round(wave * 2950);
+      const solar = Math.round(62 + Math.sin(simStep * 0.5 + 1.0) * 32);
+      const kw = (1.84 + Math.cos(simStep * 0.7) * 1.15).toFixed(2);
+      mutateEntityState("sensor.lounge_temperature", temp);
+      mutateEntityState("sensor.home_battery_soc", String(batt));
+      mutateEntityState("sensor.net_grid_power", String(grid));
+      mutateEntityState("sensor.solar_self_sufficiency", String(solar));
+      mutateEntityState("sensor.energy_usage", kw);
+    };
+    tick();
+    simTimer = setInterval(tick, 1400);
+    pushLog("Telemetry Sim", "Started live offline sensor simulation (1.4s cadence)");
+  });
 
   renderEntitiesPanel();
   mountStage();

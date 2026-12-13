@@ -1,9 +1,9 @@
 # Prism Metrics
 
-[![HACS Custom](https://img.shields.io/badge/HACS-Pending%20Approval%20(Custom%20Repo)-f59e0b.svg?style=flat-square)](https://www.hacs.xyz/)
+[![HACS Default](https://img.shields.io/badge/HACS-Default-41BDF5.svg?style=flat-square)](https://www.hacs.xyz/)
 [![Live Sandbox](https://img.shields.io/badge/Live%20Sandbox-GitHub%20Pages-0ea5e9.svg?style=flat-square)](https://neural-tinker.github.io/prism-metrics/)
 [![Zero Helpers](https://img.shields.io/badge/Home%20Assistant-Zero%20Helpers-18BCF2.svg?style=flat-square)](https://www.home-assistant.io/)
-[![Version](https://img.shields.io/badge/version-v1.1.1-10b981.svg?style=flat-square)](./CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-v1.1.3-10b981.svg?style=flat-square)](./CHANGELOG.md)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg?style=flat-square)](./LICENSE)
 
 7-card zero-helper Home Assistant visual telemetry suite (Bar, Gauge, Sparkline, Radial, Stat, Stack & Bullet) with 2D/3D styling and 3-tier severity coloring.
@@ -61,22 +61,19 @@ Automatic edge-to-edge viewport scaling in Home Assistant Panel views and Google
 
 ## Installation
 
-### Option 1: Manual Installation
-
-1. Download `prism-metrics.js` from the [latest release](https://github.com/neural-tinker/prism-metrics/releases/latest) and copy it to `<config>/www/community/prism-metrics/prism-metrics.js`.
-2. In Home Assistant, go to **Settings → Dashboards → ⋮ (top right) → Resources** and add:
-   - **URL:** `/local/community/prism-metrics/prism-metrics.js?v=1.1.1`
-   - **Resource type:** `JavaScript Module`
-
-### Option 2: HACS / Home Assistant Marketplace — Custom Repository *(Pending Default Catalog Approval)*
-
-> **Note:** Built-in catalog search in HACS / Home Assistant Marketplace is currently **pending [`hacs/default`](https://github.com/hacs/default) review**. Until merged into the default catalog, add this repository as a Custom Repository:
+### Option 1: HACS / Home Assistant Marketplace (Recommended)
 
 [![Open your Home Assistant instance and open a repository inside the Home Assistant Community Store.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=neural-tinker&repository=prism-metrics&category=plugin)
 
 1. Open **HACS** (or **Settings → Marketplace** on Home Assistant `2026.11+`).
-2. Open **⋮ (top right) → Custom repositories**, paste `https://github.com/neural-tinker/prism-metrics`, select type **Dashboard** (*Plugin*), and click **Add**.
-3. Select **Prism Metrics**, click **Download**, and reload your browser. HACS registers `/local/community/prism-metrics/prism-metrics.js` automatically.
+2. Search for **Prism Metrics**, click **Download**, and reload your browser. HACS registers `/local/community/prism-metrics/prism-metrics.js` automatically.
+
+### Option 2: Manual Installation
+
+1. Download `prism-metrics.js` from the [latest release](https://github.com/neural-tinker/prism-metrics/releases/latest) and copy it to `<config>/www/community/prism-metrics/prism-metrics.js`.
+2. In Home Assistant, go to **Settings → Dashboards → ⋮ (top right) → Resources** and add:
+   - **URL:** `/local/community/prism-metrics/prism-metrics.js?v=1.1.3`
+   - **Resource type:** `JavaScript Module`
 
 ---
 
@@ -105,6 +102,7 @@ Every setting can be adjusted visually in **Edit Mode**, live via the corner **S
 | `title` | `string` | Card Name | Card header title. |
 | `show_header` | `boolean` | `true` | Show or hide the card header row. |
 | `show_icon` / `show_name` / `show_value` | `boolean` | `true` | Show or hide entity icons, names, and formatted values. |
+| `haptics` | `boolean` | `true` | Enable or disable Home Assistant Companion App haptic feedback (`CustomEvent("haptic")`). |
 | `height_mode` | `string` | `"auto"` | `"auto"` (fit content on dashboards, full-screen in Panel/Cast), `"fullscreen"`, or `"fixed"`. |
 | `card_height` | `number` | `300..340` | Fixed card height in pixels (`180..800`) when `height_mode: "fixed"`. |
 | `entities` | `Array` | Starter demo items | List of entity strings or per-entity configuration objects (`1..24`). |

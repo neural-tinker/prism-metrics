@@ -1,6 +1,6 @@
 /*!
  * Prism Metrics (prism-metrics)
- * @version 1.1.1
+ * @version 1.1.3
  * @author neural-tinker
  * @license MIT
  * Copyright (c) 2026 neural-tinker
@@ -11,11 +11,40 @@ const SUITE_TAG = "prism-metrics";
 const PRIMARY_CARD_TAG = "prism-bar";
 const SUITE_TITLE = "Prism Metrics";
 const CARD_TITLE = "Prism Metrics";
-const CARD_VERSION = "1.1.1";
+const CARD_VERSION = "1.1.3";
 const CARD_DESCRIPTION = "7-card zero-helper Home Assistant visual telemetry suite (Bar, Gauge, Sparkline, Radial, Stat, Stack & Bullet) with 2D/3D styling and 3-tier severity coloring.";
 const ASSET_BASE_URL = `/local/cards/${SUITE_TAG}/assets`;
 const SAVE_DEBOUNCE_MS = 400;
 const HISTORY_CACHE_TTL_MS = 60000;
+
+/**
+ * Home Assistant Companion App Haptics (`window` `CustomEvent("haptic")`, zero audio).
+ * Official HA `HapticType` values: "light", "medium", "heavy", "selection",
+ * "success", "warning", "failure".
+ */
+const VALID_HAPTIC_TYPES = Object.freeze(
+  new Set(["light", "medium", "heavy", "selection", "success", "warning", "failure"])
+);
+const HAPTIC_SELECTION_THROTTLE_MS = 50;
+const HAPTIC_PENDING_DEFAULT_TTL_MS = 8000;
+
+function isHapticTargetDisabled(el) {
+  if (!el || typeof el !== "object") return true;
+  if (el.disabled === true) return true;
+  if (typeof el.matches === "function" && el.matches(":disabled")) return true;
+  if (typeof el.getAttribute === "function" && el.getAttribute("aria-disabled") === "true") {
+    return true;
+  }
+  if (typeof el.closest === "function" && el.closest("[disabled], [aria-disabled='true']")) {
+    return true;
+  }
+  return false;
+}
+
+function dispatchCompanionHaptic(type = "light") {
+  if (typeof window === "undefined" || !VALID_HAPTIC_TYPES.has(type)) return;
+  window.dispatchEvent(new CustomEvent("haptic", { detail: type }));
+}
 
 // Populated automatically by `/ha publish` when bundling `cards/<slug>/assets/*`
 // into a single-file HACS release (`community/<slug>/<slug>.js`).
@@ -433,6 +462,7 @@ const SHARED_TAIL_CONTROLS = Object.freeze([
       { key: "show_value", label: "Values" },
     ]),
   },
+  { key: "haptics", type: "boolean", label: "Haptic Feedback" },
   {
     group: "grid-2",
     items: Object.freeze([
@@ -535,6 +565,7 @@ const DEFAULT_BAR_CONFIG = Object.freeze({
   show_icon: true,
   show_name: true,
   show_value: true,
+  haptics: true,
   bar_height: 38,
   column_height: 168,
   decimals: -1,
@@ -561,6 +592,7 @@ const DEFAULT_GAUGE_CONFIG = Object.freeze({
   show_icon: true,
   show_name: true,
   show_value: true,
+  haptics: true,
   decimals: -1,
   scaling_mode: "independent",
   shared_auto_range: true,
@@ -586,6 +618,7 @@ const DEFAULT_SPARKLINE_CONFIG = Object.freeze({
   show_icon: true,
   show_name: true,
   show_value: true,
+  haptics: true,
   decimals: -1,
   scaling_mode: "independent",
   shared_auto_range: true,
@@ -610,6 +643,7 @@ const DEFAULT_RADIAL_CONFIG = Object.freeze({
   show_icon: true,
   show_name: true,
   show_value: true,
+  haptics: true,
   decimals: -1,
   scaling_mode: "independent",
   shared_auto_range: true,
@@ -633,6 +667,7 @@ const DEFAULT_STAT_CONFIG = Object.freeze({
   show_icon: true,
   show_name: true,
   show_value: true,
+  haptics: true,
   decimals: -1,
   scaling_mode: "independent",
   shared_auto_range: true,
@@ -659,6 +694,7 @@ const DEFAULT_STACK_CONFIG = Object.freeze({
   show_icon: true,
   show_name: true,
   show_value: true,
+  haptics: true,
   decimals: -1,
   scaling_mode: "independent",
   shared_auto_range: true,
@@ -681,6 +717,7 @@ const DEFAULT_BULLET_CONFIG = Object.freeze({
   show_icon: true,
   show_name: true,
   show_value: true,
+  haptics: true,
   decimals: -1,
   scaling_mode: "independent",
   shared_auto_range: true,
@@ -1479,6 +1516,7 @@ function normalizeConfig(rawConfig, cardTag = PRIMARY_CARD_TAG) {
     show_icon: incoming.show_icon !== false,
     show_name: incoming.show_name !== false,
     show_value: incoming.show_value !== false,
+    haptics: incoming.haptics !== false,
     decimals,
     scaling_mode: scalingMode,
     shared_auto_range: incoming.shared_auto_range !== false,
@@ -2743,21 +2781,23 @@ function renderControlFieldHTML(def) {
   const id = `ctrl-${def.key}`;
 
   if (def.type === "boolean") {
+    const hapticAttr = def.key === "haptics" ? "" : ' data-haptic="light"';
     return `
       <div class="control-row inline"${rowAttr}>
         <label class="control-header" for="${id}">${def.label}</label>
-        <input id="${id}" type="checkbox" data-key="${def.key}" />
+        <input id="${id}" type="checkbox" data-key="${def.key}"${hapticAttr} />
       </div>
     `;
   }
 
   if (def.type === "boolean_box") {
+    const hapticAttr = def.key === "haptics" ? "" : ' data-haptic="light"';
     return `
       <div class="control-row"${rowAttr}>
         <label class="control-header" for="${id}">${def.label}</label>
         <div class="checkbox-field-box">
           <span>Enabled</span>
-          <input id="${id}" type="checkbox" data-key="${def.key}" />
+          <input id="${id}" type="checkbox" data-key="${def.key}"${hapticAttr} />
         </div>
       </div>
     `;
@@ -2830,7 +2870,7 @@ function renderControlSectionBodyHTML(entries) {
             (t) => `
             <div class="control-row inline">
               <label class="control-header" for="ctrl-${t.key}">${t.label}</label>
-              <input id="ctrl-${t.key}" type="checkbox" data-key="${t.key}" />
+              <input id="ctrl-${t.key}" type="checkbox" data-key="${t.key}"${t.key === "haptics" ? "" : ' data-haptic="light"'} />
             </div>
           `
           )
@@ -2857,9 +2897,39 @@ class PrismBaseEditor extends HTMLElement {
     this._config = normalizeConfig(this._spec.defaultConfig, this.constructor.cardTag);
     this._hass = null;
     this._rendered = false;
+    this._hapticsBound = false;
+    this._lastSelectionHaptic = 0;
     this._expandedEntityIdx = 0;
     this._entitySignature = "";
     this._flatControls = flattenSpecControls(this._spec.controls);
+  }
+
+  _initHaptics() {
+    if (this._hapticsBound || !this.shadowRoot) return;
+    this._hapticsBound = true;
+    this.shadowRoot.addEventListener(
+      "click",
+      (e) => {
+        if (e.__forgeHapticHandled) return;
+        const el = e.composedPath().find((n) => n?.dataset?.haptic);
+        if (!el || isHapticTargetDisabled(el)) return;
+        e.__forgeHapticHandled = true;
+        this._haptic(el.dataset.haptic);
+      },
+      { capture: true }
+    );
+  }
+
+  _haptic(type = "light") {
+    if (this._config?.haptics === false) return;
+    if (typeof document !== "undefined" && document.hidden) return;
+    if (!VALID_HAPTIC_TYPES.has(type)) return;
+    if (type === "selection") {
+      const now = typeof performance !== "undefined" ? performance.now() : Date.now();
+      if (now - (this._lastSelectionHaptic || 0) < HAPTIC_SELECTION_THROTTLE_MS) return;
+      this._lastSelectionHaptic = now;
+    }
+    dispatchCompanionHaptic(type);
   }
 
   connectedCallback() {
@@ -3338,17 +3408,18 @@ class PrismBaseEditor extends HTMLElement {
             <span class="value-badge" data-role="entity-count"></span>
           </div>
           <div class="entities-list" data-role="entities-list"></div>
-          <button type="button" class="add-btn" data-role="add-entity">${spec.addEntityLabel}</button>
+          <button type="button" class="add-btn" data-role="add-entity" data-haptic="light">${spec.addEntityLabel}</button>
         </section>
 
         <div class="editor-footer">
-          <button type="button" class="reset-btn" data-role="reset-defaults">
+          <button type="button" class="reset-btn" data-role="reset-defaults" data-haptic="heavy">
             Reset to Defaults
           </button>
         </div>
       </div>
     `;
 
+    this._initHaptics();
     this._wireTopLevelControls();
     this.shadowRoot.querySelector('[data-role="add-entity"]').addEventListener("click", () => {
       this._addEntityItem();
@@ -3375,13 +3446,18 @@ class PrismBaseEditor extends HTMLElement {
       if (def.type === "boolean" || def.type === "boolean_box") {
         el.addEventListener("change", () => {
           this._updateField(def.key, el.checked);
+          if (def.key === "haptics" && el.checked) {
+            this._haptic("light");
+          }
         });
       } else if (def.type === "select") {
         el.addEventListener("change", () => {
+          this._haptic("selection");
           this._updateField(def.key, el.value);
         });
       } else if (def.type === "select_number") {
         el.addEventListener("change", () => {
+          this._haptic("selection");
           this._updateField(def.key, Number(el.value));
         });
       } else if (def.type === "range") {
@@ -3390,6 +3466,10 @@ class PrismBaseEditor extends HTMLElement {
           const badge = this.shadowRoot.querySelector(`[data-badge-for="${def.key}"]`);
           if (badge) {
             badge.textContent = `${val}${def.unit || ""}`;
+          }
+          if (String(val) !== el.dataset.lastStepVal) {
+            el.dataset.lastStepVal = String(val);
+            this._haptic("selection");
           }
           this._updateField(def.key, val);
         });
@@ -3544,8 +3624,8 @@ class PrismBaseEditor extends HTMLElement {
           placeholder="${kind === "entity" ? "Search or select entity..." : "Search icon (e.g. mdi:gauge)..."}"
         />
         <div class="prism-combo-actions">
-          <button type="button" class="prism-combo-btn" data-role="combo-clear" aria-label="Clear ${kind}" tabindex="-1">&times;</button>
-          <button type="button" class="prism-combo-btn" data-role="combo-toggle" aria-label="Toggle ${kind} suggestions" tabindex="-1">&#9662;</button>
+          <button type="button" class="prism-combo-btn" data-role="combo-clear" data-haptic="light" aria-label="Clear ${kind}" tabindex="-1">&times;</button>
+          <button type="button" class="prism-combo-btn" data-role="combo-toggle" data-haptic="light" aria-label="Toggle ${kind} suggestions" tabindex="-1">&#9662;</button>
         </div>
       </div>
       <div class="prism-combo-menu" id="${listId}" role="listbox" data-open="false"></div>
@@ -3574,6 +3654,7 @@ class PrismBaseEditor extends HTMLElement {
       closeMenu();
       const curCfgVal = String(this._config?.entities?.[idx]?.[kind] || "");
       if (clean !== curCfgVal) {
+        this._haptic("selection");
         this._updateEntityField(idx, kind, clean);
       }
     };
@@ -3796,6 +3877,10 @@ class PrismBaseEditor extends HTMLElement {
       sel.addEventListener("value-changed", (ev) => {
         ev.stopPropagation();
         const nextVal = typeof ev.detail?.value === "string" ? ev.detail.value : "";
+        const curCfgVal = String(this._config?.entities?.[idx]?.[kind] || "");
+        if (nextVal !== curCfgVal) {
+          this._haptic("selection");
+        }
         this._updateEntityField(idx, kind, nextVal);
       });
       slotEl.appendChild(sel);
@@ -3815,6 +3900,10 @@ class PrismBaseEditor extends HTMLElement {
       picker.addEventListener("value-changed", (ev) => {
         ev.stopPropagation();
         const nextVal = typeof ev.detail?.value === "string" ? ev.detail.value : "";
+        const curCfgVal = String(this._config?.entities?.[idx]?.[kind] || "");
+        if (nextVal !== curCfgVal) {
+          this._haptic("selection");
+        }
         this._updateEntityField(idx, kind, nextVal);
       });
       slotEl.appendChild(picker);
@@ -3881,6 +3970,9 @@ class PrismBaseEditor extends HTMLElement {
         ctrl.checked = Boolean(val);
       } else if (this.shadowRoot.activeElement !== ctrl) {
         ctrl.value = val === null || val === undefined ? "" : String(val);
+        if (def.type === "range") {
+          ctrl.dataset.lastStepVal = String(val ?? "");
+        }
       }
 
       const badge = this.shadowRoot.querySelector(`[data-badge-for="${def.key}"]`);
@@ -4058,12 +4150,12 @@ class PrismBaseEditor extends HTMLElement {
       card.dataset.expanded = String(this._expandedEntityIdx === idx);
 
       card.innerHTML = `
-        <div class="entity-summary" data-role="toggle-entity">
+        <div class="entity-summary" data-role="toggle-entity" data-haptic="light">
           <span class="entity-summary-title" data-role="entity-summary-label"></span>
           <div class="entity-actions">
-            <button type="button" class="mini-btn" data-role="move-up" title="Move Up" ${idx === 0 ? "disabled" : ""}>&uarr;</button>
-            <button type="button" class="mini-btn" data-role="move-down" title="Move Down" ${idx === entities.length - 1 ? "disabled" : ""}>&darr;</button>
-            <button type="button" class="mini-btn danger" data-role="remove-entity" title="Remove" ${entities.length <= 1 ? "disabled" : ""}>&times;</button>
+            <button type="button" class="mini-btn" data-role="move-up" data-haptic="light" title="Move Up" ${idx === 0 ? "disabled" : ""}>&uarr;</button>
+            <button type="button" class="mini-btn" data-role="move-down" data-haptic="light" title="Move Down" ${idx === entities.length - 1 ? "disabled" : ""}>&darr;</button>
+            <button type="button" class="mini-btn danger" data-role="remove-entity" data-haptic="heavy" title="Remove" ${entities.length <= 1 ? "disabled" : ""}>&times;</button>
           </div>
         </div>
         <div class="entity-details">
@@ -4108,17 +4200,17 @@ class PrismBaseEditor extends HTMLElement {
               <label class="control-header" for="ent-bipolar-${idx}">Center-Zero Bipolar</label>
               <span class="hint">Anchors 0 inside negative-to-positive ranges (e.g., solar grid export/import).</span>
             </div>
-            <input id="ent-bipolar-${idx}" type="checkbox" data-entity-field="bipolar" />
+            <input id="ent-bipolar-${idx}" type="checkbox" data-entity-field="bipolar" data-haptic="light" />
           </div>
 
           <div class="toggle-strip">
             <div class="control-row inline">
               <label class="control-header" for="ent-ticks-${idx}">Threshold Ticks</label>
-              <input id="ent-ticks-${idx}" type="checkbox" data-entity-field="show_ticks" />
+              <input id="ent-ticks-${idx}" type="checkbox" data-entity-field="show_ticks" data-haptic="light" />
             </div>
             <div class="control-row inline">
               <label class="control-header" for="ent-show-target-${idx}">Target Marker</label>
-              <input id="ent-show-target-${idx}" type="checkbox" data-entity-field="show_target" />
+              <input id="ent-show-target-${idx}" type="checkbox" data-entity-field="show_target" data-haptic="light" />
             </div>
           </div>
 
@@ -4164,7 +4256,7 @@ class PrismBaseEditor extends HTMLElement {
 
           <div class="control-row inline" data-entity-row="invert_severity">
             <label class="control-header" for="ent-invert-${idx}">Invert Severity (Low = Red, e.g. Battery)</label>
-            <input id="ent-invert-${idx}" type="checkbox" data-entity-field="invert_severity" />
+            <input id="ent-invert-${idx}" type="checkbox" data-entity-field="invert_severity" data-haptic="light" />
           </div>
         </div>
       `;
@@ -4216,6 +4308,7 @@ class PrismBaseEditor extends HTMLElement {
           });
         } else if (fieldEl.tagName === "SELECT") {
           fieldEl.addEventListener("change", () => {
+            this._haptic("selection");
             this._updateEntityField(idx, fieldName, fieldEl.value);
           });
         } else if (requiredNumFields.has(fieldName)) {
@@ -6191,10 +6284,12 @@ function wireInteractiveNode(node, rec, card) {
   node.dataset.clickable = String(clickable);
   if (clickable) {
     node.tabIndex = 0;
+    node.dataset.haptic = "light";
     node.addEventListener("click", () => card._dispatchMoreInfo(rec.entityId));
     node.addEventListener("keydown", (ev) => {
       if (ev.key === "Enter" || ev.key === " ") {
         ev.preventDefault();
+        card._haptic("light");
         card._dispatchMoreInfo(rec.entityId);
       }
     });
@@ -6998,6 +7093,7 @@ const PrismStageRenderers = Object.freeze({
       segEl.title = `${seg.displayName}: ${seg.formattedValue} (${seg.sharePct.toFixed(1)}%)`;
       if (seg.entityId) {
         segEl.dataset.clickable = "true";
+        segEl.dataset.haptic = "light";
         segEl.addEventListener("click", () => card._dispatchMoreInfo(seg.entityId));
       }
       track.appendChild(segEl);
@@ -7065,16 +7161,33 @@ const PrismStageRenderers = Object.freeze({
         const remRow = document.createElement("div");
         remRow.className = "stack-leg-item";
         remRow.style.opacity = "0.78";
-        remRow.innerHTML = `
-          <div class="stack-leg-left">
-            <span class="stack-dot" style="background:var(--prism-border)"></span>
-            <span class="radial-leg-name">Available Headroom</span>
-          </div>
-          <div class="radial-leg-right">
-            <span class="radial-leg-val">${breakdown.formattedHeadroom}</span>
-            <span class="radial-leg-pct">${breakdown.headroomPct.toFixed(0)}%</span>
-          </div>
-        `;
+
+        const remLeft = document.createElement("div");
+        remLeft.className = "stack-leg-left";
+        const remDot = document.createElement("span");
+        remDot.className = "stack-dot";
+        remDot.style.background = "var(--prism-border)";
+        const remName = document.createElement("span");
+        remName.className = "radial-leg-name";
+        remName.textContent = "Available Headroom";
+        remLeft.append(remDot, remName);
+
+        const remRight = document.createElement("div");
+        remRight.className = "radial-leg-right";
+        if (cfg.show_value) {
+          const remVal = document.createElement("span");
+          remVal.className = "radial-leg-val";
+          remVal.textContent = breakdown.formattedHeadroom;
+          remRight.appendChild(remVal);
+        }
+        if (cfg.show_share_pct !== false) {
+          const remPct = document.createElement("span");
+          remPct.className = "radial-leg-pct";
+          remPct.textContent = `${breakdown.headroomPct.toFixed(0)}%`;
+          remRight.appendChild(remPct);
+        }
+
+        remRow.append(remLeft, remRight);
         legend.appendChild(remRow);
       }
 
@@ -7407,6 +7520,9 @@ class PrismBaseCard extends HTMLElement {
     this._pickerPreviewMode = false;
     this._drawerOpen = false;
     this._domBuilt = false;
+    this._hapticsBound = false;
+    this._lastSelectionHaptic = 0;
+    this._pendingHaptics = new Map();
     this._resizeObserver = null;
     this._saveDebounceTimer = null;
     this._postLayoutTimer = null;
@@ -7618,6 +7734,7 @@ class PrismBaseCard extends HTMLElement {
   }
 
   disconnectedCallback() {
+    this._pendingHaptics.clear();
     if (typeof window !== "undefined") {
       window.removeEventListener("resize", this._boundWindowResize);
     }
@@ -7794,6 +7911,58 @@ class PrismBaseCard extends HTMLElement {
     this._resizeObserver.observe(viewport);
   }
 
+  /* ------------------ Companion App Haptics (`window` event) --------------- */
+
+  _initHaptics() {
+    if (this._hapticsBound || !this.shadowRoot) return;
+    this._hapticsBound = true;
+    this.shadowRoot.addEventListener(
+      "click",
+      (e) => {
+        if (e.__forgeHapticHandled) return;
+        const el = e.composedPath().find((n) => n?.dataset?.haptic);
+        if (!el || isHapticTargetDisabled(el)) return;
+        e.__forgeHapticHandled = true;
+        this._haptic(el.dataset.haptic);
+      },
+      { capture: true }
+    );
+  }
+
+  _haptic(type = "light") {
+    if (this._config?.haptics === false) return;
+    if (this._pickerPreviewMode) return;
+    if (typeof document !== "undefined" && document.hidden) return;
+    if (!VALID_HAPTIC_TYPES.has(type)) return;
+    if (type === "selection") {
+      const now = typeof performance !== "undefined" ? performance.now() : Date.now();
+      if (now - (this._lastSelectionHaptic || 0) < HAPTIC_SELECTION_THROTTLE_MS) return;
+      this._lastSelectionHaptic = now;
+    }
+    dispatchCompanionHaptic(type);
+  }
+
+  _expectHapticConfirmation(actionKey = "default", ttlMs = HAPTIC_PENDING_DEFAULT_TTL_MS) {
+    if (!actionKey || this._config?.haptics === false) return;
+    const now = typeof performance !== "undefined" ? performance.now() : Date.now();
+    this._pendingHaptics.set(
+      actionKey,
+      now + Math.max(250, Number(ttlMs) || HAPTIC_PENDING_DEFAULT_TTL_MS)
+    );
+  }
+
+  _confirmPendingHaptic(actionKey = "default", type = "success") {
+    const expiresAt = this._pendingHaptics.get(actionKey);
+    if (!expiresAt) return false;
+    this._pendingHaptics.delete(actionKey);
+    const now = typeof performance !== "undefined" ? performance.now() : Date.now();
+    if (now <= expiresAt) {
+      this._haptic(type);
+      return true;
+    }
+    return false;
+  }
+
   _buildShadowDOM() {
     const spec = this._spec;
     this.shadowRoot.innerHTML = `
@@ -7823,6 +7992,7 @@ class PrismBaseCard extends HTMLElement {
           type="button"
           class="settings-gear-btn"
           data-role="settings-gear"
+          data-haptic="light"
           aria-label="Card Settings"
           title="Card Settings"
         >
@@ -7844,6 +8014,7 @@ class PrismBaseCard extends HTMLElement {
               type="button"
               class="drawer-close-btn"
               data-role="settings-close"
+              data-haptic="light"
               aria-label="Close Settings"
             >
               &times;
@@ -7853,6 +8024,8 @@ class PrismBaseCard extends HTMLElement {
         </aside>
       </ha-card>
     `;
+
+    this._initHaptics();
 
     const gearBtn = this.shadowRoot.querySelector('[data-role="settings-gear"]');
     const closeBtn = this.shadowRoot.querySelector('[data-role="settings-close"]');

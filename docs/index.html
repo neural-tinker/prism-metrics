@@ -1,10 +1,11 @@
 <!doctype html>
+<!-- forge-custom-sandbox -->
 <html lang="en" data-ha-theme="dark">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Prism Metrics — Interactive Home Assistant Sandbox</title>
-  <meta name="description" content="Interactive static GitHub Pages sandbox for Prism Metrics (v1.1.1) with in-memory Home Assistant entities and simulated backend." />
+  <title>Prism Metrics — Interactive 7-Card Telemetry Sandbox</title>
+  <meta name="description" content="Interactive static GitHub Pages sandbox for Prism Metrics (v1.1.3) with in-memory Home Assistant entities and simulated backend." />
   <style>
     :root,
     html[data-ha-theme="light"] {
@@ -491,6 +492,60 @@
         grid-template-columns: minmax(0, 1fr);
       }
     }
+
+    .prism-preset-bar {
+      width: 100%;
+      max-width: 960px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 12px;
+      border-radius: 10px;
+      background: var(--sbx-chrome-bg);
+      border: 1px solid var(--sbx-chrome-border);
+      font-size: 12px;
+    }
+
+    .prism-preset-label {
+      font-weight: 600;
+      color: var(--secondary-text-color);
+      margin-inline-end: 4px;
+    }
+
+    .prism-preset-btn {
+      appearance: none;
+      border: 1px solid var(--sbx-chrome-border);
+      background: var(--sbx-code-bg);
+      color: var(--primary-text-color);
+      border-radius: 999px;
+      padding: 4px 10px;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 140ms ease, border-color 140ms ease, color 140ms ease;
+    }
+
+    .prism-preset-btn:hover {
+      border-color: var(--primary-color);
+    }
+
+    .prism-preset-btn[aria-pressed="true"] {
+      background: var(--primary-color);
+      border-color: var(--primary-color);
+      color: var(--text-primary-color);
+    }
+
+    .prism-sim-btn {
+      margin-inline-start: auto;
+      border-color: var(--success-color);
+    }
+
+    .prism-sim-btn[aria-pressed="true"] {
+      background: var(--success-color);
+      border-color: var(--success-color);
+      color: #ffffff;
+    }
   </style>
 </head>
 <body>
@@ -499,7 +554,7 @@
       <span class="sbx-brand-icon" id="sbx-brand-icon" aria-hidden="true">HA</span>
       <div class="sbx-title-wrap">
         <h1 class="sbx-title" id="sbx-title">Prism Metrics</h1>
-        <span class="sbx-pill" id="sbx-version-pill">v1.1.1</span>
+        <span class="sbx-pill" id="sbx-version-pill">v1.1.3</span>
         <span class="sbx-pill" id="sbx-mode-pill" data-kind="card">Static HA Sandbox</span>
       </div>
     </div>
@@ -561,6 +616,17 @@
           value="12"
           aria-label="Simulated Sections Grid Columns"
         />
+      </div>
+
+      <div class="prism-preset-bar" role="toolbar" aria-label="Prism Metrics Telemetry Presets">
+        <span class="prism-preset-label">Presets:</span>
+        <button type="button" class="prism-preset-btn" data-prism-preset="suite-3d" aria-pressed="true">Suite 3D</button>
+        <button type="button" class="prism-preset-btn" data-prism-preset="suite-flat" aria-pressed="false">Suite 2D Flat</button>
+        <button type="button" class="prism-preset-btn" data-prism-preset="gauges-live" aria-pressed="false">Horseshoe Gauges</button>
+        <button type="button" class="prism-preset-btn" data-prism-preset="sparkline-24h" aria-pressed="false">24h Sparklines</button>
+        <button type="button" class="prism-preset-btn" data-prism-preset="radial-rings" aria-pressed="false">Concentric Rings</button>
+        <button type="button" class="prism-preset-btn" data-prism-preset="stack-loads" aria-pressed="false">Load Breakdown</button>
+        <button type="button" class="prism-preset-btn prism-sim-btn" id="prism-sim-toggle" aria-pressed="false">▶ Simulate Live Telemetry</button>
       </div>
 
       <div class="sbx-stage-mount" id="sbx-stage-mount" data-sandbox-role="stage-mount"></div>
