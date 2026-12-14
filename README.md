@@ -11,8 +11,6 @@
 ![Prism Metrics Preview](https://raw.githubusercontent.com/neural-tinker/prism-metrics/main/dist/prism-metrics-story.gif)
 
 > **Try It Live in Your Browser (No Install Required):** Open the [**Interactive GitHub Pages Sandbox**](https://neural-tinker.github.io/prism-metrics/) to test **Prism Metrics**, its Visual Editor, Sections 12-column grid sizing, and Light/Dark themes right in your browser.
->
-> **Full Live-Action Walkthrough Video:** Watch interactive workflows and live state transitions in [`prism-metrics-story.mp4`](https://raw.githubusercontent.com/neural-tinker/prism-metrics/main/dist/prism-metrics-story.mp4).
 
 ---
 
