@@ -8,54 +8,11 @@
 
 7-card zero-helper Home Assistant visual telemetry suite (Bar, Gauge, Sparkline, Radial, Stat, Stack & Bullet) with 2D/3D styling and 3-tier severity coloring.
 
-![Prism Metrics Feature Story](https://raw.githubusercontent.com/neural-tinker/prism-metrics/main/dist/prism-metrics-story.gif)
+![Prism Metrics Preview](https://raw.githubusercontent.com/neural-tinker/prism-metrics/main/dist/prism-metrics-story.gif)
 
-> **Try It Live in Your Browser (No Install Required):** Open the [**Interactive GitHub Pages Sandbox**](https://neural-tinker.github.io/prism-metrics/) to test **Prism Metrics**, its Visual Editor, Sections 12-column grid sizing, Light/Dark themes, and 5 simulated Home Assistant entity domains right in your browser.
+> **Try It Live in Your Browser (No Install Required):** Open the [**Interactive GitHub Pages Sandbox**](https://neural-tinker.github.io/prism-metrics/) to test **Prism Metrics**, its Visual Editor, Sections 12-column grid sizing, and Light/Dark themes right in your browser.
 >
-> **Full Live-Action Walkthrough Video:** Watch simulated clicks, live control adjustments, and interactive transitions in [`prism-metrics-story.mp4`](https://raw.githubusercontent.com/neural-tinker/prism-metrics/main/dist/prism-metrics-story.mp4).
-
----
-
-## Highlights
-
-- **100% Self-Contained (Zero Helpers):** Single-file ES module (`prism-metrics.js`) requiring zero `input_number`, `input_boolean`, `input_select`, or YAML helper packages.
-- **Native Edit Mode + Live Settings Gear:** Configure from Home Assistant's standard visual card editor **or** tune live at 60fps directly from wall tablets and kiosk displays via the subtle top-right **Settings Gear** drawer.
-- **Safe Persistence (`0` Dashboard Rewrites):** Saves shared card defaults via Home Assistant's native card editor (`config-changed`) and keeps Live Settings Gear overrides in card-owned state (`localStorage` + per-user `frontend/set_user_data`), leaving your Lovelace dashboard untouched.
-- **Zero-Lag Card Picker, Sections Grid & Cast Ready:** Instant static preview inside `<hui-card-picker>`, native 12-column Sections grid sizing (`getGridOptions()`), and automatic edge-to-edge scaling in Panel views and Google Cast (`<hc-main>`).
-
----
-
-## 5-Part Feature Story
-
-### 1. 7-Card Visual Telemetry Suite Mosaic
-
-All 7 Prism Metrics visualizers (Bar, Gauge, Sparkline, Radial, Stat, Stack, and Bullet) rendered from a single zero-helper ES module with 3D Dimensional styling.
-
-![7-Card Visual Telemetry Suite Mosaic](https://raw.githubusercontent.com/neural-tinker/prism-metrics/main/dist/01-suite-7-card-showcase.png)
-
-### 2. 3D Horseshoe Dial Gauges & Concentric Activity Rings
-
-Multi-entity 180°, 240°, and 270° dial gauges (`custom:prism-gauge`) and concentric/donut activity rings (`custom:prism-radial`) with scale needles, luminous tip beads, and 3-tier severity.
-
-![3D Horseshoe Dial Gauges & Concentric Activity Rings](https://raw.githubusercontent.com/neural-tinker/prism-metrics/main/dist/02-3d-horseshoe-dial-gauges.png)
-
-### 3. 24h Monotone Spline Sparklines & Target-Delta KPI Tiles
-
-Smooth 24-hour monotone cubic spline & step history sparklines (`custom:prism-sparkline`) with Min · Avg · Max badges alongside KPI target-variance stat tiles (`custom:prism-stat`).
-
-![24h Monotone Spline Sparklines & Target-Delta KPI Tiles](https://raw.githubusercontent.com/neural-tinker/prism-metrics/main/dist/03-24h-spline-history-sparklines.png)
-
-### 4. Proportional Power Stack & Admin Live Settings Drawer
-
-Multi-circuit proportional power stack (`custom:prism-stack`) with capacity headroom alongside the Admin-only 60fps Live Settings Drawer and native Home Assistant `<ha-selector>` pickers.
-
-![Proportional Power Stack & Admin Live Settings Drawer](https://raw.githubusercontent.com/neural-tinker/prism-metrics/main/dist/04-stack-breakdown-live-drawer.png)
-
-### 5. Full-Screen Wall Panel & Google Cast Bullet Matrix
-
-Automatic edge-to-edge viewport scaling in Home Assistant Panel views and Google Cast displays showcasing qualitative severity-band bullet charts (`custom:prism-bullet`) and live full-screen suite switching.
-
-![Full-Screen Wall Panel & Google Cast Bullet Matrix](https://raw.githubusercontent.com/neural-tinker/prism-metrics/main/dist/05-fullscreen-panel-cast.png)
+> **Full Live-Action Walkthrough Video:** Watch interactive workflows and live state transitions in [`prism-metrics-story.mp4`](https://raw.githubusercontent.com/neural-tinker/prism-metrics/main/dist/prism-metrics-story.mp4).
 
 ---
 
@@ -77,35 +34,147 @@ Automatic edge-to-edge viewport scaling in Home Assistant Panel views and Google
 
 ---
 
-## Quick Start
+## Configuration
 
-Add **Prism Metrics** directly from the Home Assistant **Add Card** picker, or use minimal YAML:
+Add **Prism Metrics** (or any of the 7 individual suite cards: `custom:prism-bar`, `custom:prism-gauge`, `custom:prism-sparkline`, `custom:prism-radial`, `custom:prism-stat`, `custom:prism-stack`, `custom:prism-bullet`) from the Home Assistant **Add Card** picker, tune settings visually in **Edit Mode** or the Admin-only in-card **Settings Gear** drawer, or configure it in YAML.
+
+### Minimal YAML
 
 ```yaml
 type: custom:prism-metrics
 ```
 
----
+### Full YAML Configuration
 
-## Configuration Options
+```yaml
+type: custom:prism-metrics
+card_id: prism_metrics_home
+chart_type: suite # suite | bar | gauge | sparkline | radial | stat | stack | bullet
+title: Prism Metrics Suite
+bar_style: 3d # 3d | flat (surface_style accepted as alias)
+orientation: horizontal # horizontal | vertical (bar, stack, bullet)
+label_layout: inline # inline | split (bar)
+bar_height: 38 # 20..56 px (horizontal bar)
+column_height: 168 # 100..280 px (vertical bar / bullet)
+decimals: -1 # -1 (Auto) | 0..3
+scaling_mode: independent # independent | shared
+shared_auto_range: true
+shared_min: 0
+shared_max: 100
+show_header: true
+show_icon: true
+show_name: true
+show_value: true
+haptics: true
+height_mode: auto # auto | fullscreen | fixed
+card_height: 320 # 180..800 px (when height_mode: fixed)
+entities:
+  - entity: sensor.lounge_temperature
+    name: Lounge Temp
+    icon: mdi:thermometer
+    unit: "°C"
+    min: 10
+    max: 32
+    target: 21
+    bipolar: false
+    show_ticks: true
+    show_target: true
+    color_mode: climate # severity | climate | primary
+    threshold_unit: value # value | percent
+    warning_threshold: 24
+    critical_threshold: 27
+    invert_severity: false
+  - entity: sensor.home_battery_soc
+    name: Home Battery
+    icon: mdi:battery-80
+    unit: "%"
+    min: 0
+    max: 100
+    target: 80
+    warning_threshold: 40
+    critical_threshold: 15
+    invert_severity: true
+```
 
-Every setting can be adjusted visually in **Edit Mode**, live via the corner **Settings Gear** drawer, or in YAML:
+### YAML Options
 
 | Key | Type | Default | Description |
 | :--- | :--- | :--- | :--- |
 | `card_id` | `string` | Auto-generated | Unique card instance ID used for card-owned Live Settings Gear (`localStorage` + `frontend/set_user_data`) persistence. |
+| `chart_type` | `string` | `"suite"` | Active visualizer mode on `custom:prism-metrics`: `"suite"`, `"bar"`, `"gauge"`, `"sparkline"`, `"radial"`, `"stat"`, `"stack"`, or `"bullet"` (legacy configs omitting `chart_type` default to `"bar"`). |
+| `title` | `string` | `"Prism Metrics Suite"` | Card header title. |
 | `bar_style` | `string` | `"3d"` | `"3d"` dimensional bevel/specular surface or `"flat"` crisp 2D Lovelace surface (`surface_style` accepted as YAML alias). |
+| `orientation` | `string` | `"horizontal"` | `"horizontal"` or `"vertical"` layout for `prism-bar`, `prism-stack`, and `prism-bullet`. |
+| `label_layout` | `string` | `"inline"` | `"inline"` contrast-clipped capsule or `"split"` header above bar (`prism-bar`). |
+| `bar_height` | `number` | `38` | Horizontal bar thickness in pixels (`20..56`, `prism-bar`). |
+| `column_height` | `number` | `168` | Vertical column height in pixels (`100..280`, `prism-bar` and `prism-bullet`). |
 | `decimals` | `number` | `-1` | `-1` for automatic smart precision, or `0..3` fixed decimal places. |
 | `scaling_mode` | `string` | `"independent"` | `"independent"` per-entity ranges or `"shared"` proportional range across all items. |
 | `shared_auto_range` | `boolean` | `true` | Auto-fit shared min/max envelope across all entities when `scaling_mode: "shared"`. |
-| `shared_min` / `shared_max` | `number` | `0` / `100` | Explicit shared bounds when `shared_auto_range: false`. |
-| `title` | `string` | Card Name | Card header title. |
+| `shared_min` | `number` | `0` | Explicit shared minimum bound when `shared_auto_range: false`. |
+| `shared_max` | `number` | `100` | Explicit shared maximum bound when `shared_auto_range: false`. |
 | `show_header` | `boolean` | `true` | Show or hide the card header row. |
-| `show_icon` / `show_name` / `show_value` | `boolean` | `true` | Show or hide entity icons, names, and formatted values. |
+| `show_icon` | `boolean` | `true` | Show or hide entity MDI icons. |
+| `show_name` | `boolean` | `true` | Show or hide entity display names. |
+| `show_value` | `boolean` | `true` | Show or hide formatted entity values. |
 | `haptics` | `boolean` | `true` | Enable or disable Home Assistant Companion App haptic feedback (`CustomEvent("haptic")`). |
 | `height_mode` | `string` | `"auto"` | `"auto"` (fit content on dashboards, full-screen in Panel/Cast), `"fullscreen"`, or `"fixed"`. |
-| `card_height` | `number` | `300..340` | Fixed card height in pixels (`180..800`) when `height_mode: "fixed"`. |
+| `card_height` | `number` | `320` | Fixed card height in pixels (`180..800`) when `height_mode: "fixed"`. |
 | `entities` | `Array` | Starter demo items | List of entity strings or per-entity configuration objects (`1..24`). |
+
+### Suite Card-Specific Options (`custom:prism-*`)
+
+| Card | Key | Default | Options / Range | Description |
+| :--- | :--- | :--- | :--- | :--- |
+| **`prism-gauge`** | `arc_sweep` | `"240"` | `"180" \| "240" \| "270"` | Semicircular (`180°`), horseshoe (`240°`), or speedometer (`270°`) sweep. |
+| | `pointer_style` | `"needle"` | `"needle" \| "cap" \| "none"` | Scale indicator hand, luminous arc tip bead, or pure arc. |
+| | `columns` | `0` | `0` (`Auto`) or `1..4` | Grid column count. |
+| | `gauge_size` | `164` | `120..240` (`px`) | Maximum dial diameter per tile. |
+| | `show_min_max` | `true` | `boolean` | Render min/max scale endpoint labels. |
+| **`prism-sparkline`** | `layout` | `"rows"` | `"rows" \| "grid"` | Full-width stacked rows or multi-column compact grid. |
+| | `hours_to_show` | `24` | `1..168` (`h`) | Home Assistant `history/history_during_period` lookback window in hours. |
+| | `curve_style` | `"smooth"` | `"smooth" \| "linear" \| "step"` | Monotone cubic spline, linear polyline, or discrete step hold. |
+| | `fill_area` | `true` | `boolean` | Shade area beneath the sparkline curve. |
+| | `spark_height` | `62` | `40..140` (`px`) | Sparkline chart height per item. |
+| | `show_extrema` | `true` | `boolean` | Display `Min · Avg · Max` summary line. |
+| **`prism-radial`** | `radial_mode` | `"concentric"` | `"concentric" \| "rings"` | Nested concentric activity rings or individual donut grid. |
+| | `ring_sweep` | `"360"` | `"360" \| "270"` | Full circle (`360°`) or open arc (`270°`). |
+| | `ring_thickness` | `13` | `8..22` (`px`) | Ring stroke thickness. |
+| | `legend_position` | `"right"` | `"right" \| "bottom"` | Legend placement in concentric mode. |
+| | `columns` | `0` | `0` (`Auto`) or `1..4` | Grid columns in `"rings"` mode. |
+| **`prism-stat`** | `columns` | `0` | `0` (`Auto`) or `1..4` | KPI tile grid columns. |
+| | `accent_style` | `"top"` | `"top" \| "left" \| "badge" \| "none"` | Severity edge bar or badge-only accent. |
+| | `show_delta` | `true` | `boolean` | Show signed delta vs. `target` (`Δ`) or `%` of span pill. |
+| | `show_micro_bar` | `true` | `boolean` | Show slim bottom progress strip with ticks/target/bipolar markers. |
+| **`prism-stack`** | `stack_basis` | `"sum"` | `"sum" \| "capacity"` | `100%` share of active sum or stacked against `capacity_max`. |
+| | `capacity_max` | `5000` | `> 0` | Ceiling value when `stack_basis: "capacity"`. |
+| | `segment_palette` | `"distinct"` | `"distinct" \| "severity"` | Distinct multi-hue segments (+ severity pip) or direct severity colors. |
+| | `track_size` | `42` | `26..72` (`px`) | Segmented bar thickness. |
+| | `show_legend` | `true` | `boolean` | Show interactive proportional breakdown legend. |
+| | `show_share_pct` | `true` | `boolean` | Show `%` share per entity in the legend. |
+| **`prism-bullet`** | `track_height` | `32` | `22..56` (`px`) | Horizontal bullet thickness. |
+
+### Per-Entity Item Options (`entities[i]` — Shared Across All Suite Cards)
+
+| Key | Type | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `entity` | `string` | `""` | Home Assistant entity ID selected via the built-in Home Assistant entity picker (`<ha-selector>`, with an automatic `hass.states`-backed searchable combobox fallback in static sandboxes). |
+| `attribute` | `string` | `""` | Optional state attribute to read instead of `.state`. |
+| `name` | `string` | `""` | Custom label override (defaults to `friendly_name`). |
+| `unit` | `string` | `""` | `""` (`Auto (From Entity)`), `"none"` (hide unit), or categorized unit (`°C`, `°F`, `%`, `W`, `kW`, `kWh`, `$`, `€`, `£`, etc.). |
+| `icon` | `string` | `""` | Custom `mdi:*` icon selected via Home Assistant's built-in MDI icon picker (`<ha-selector>`, with an automatic searchable MDI icon combobox fallback). |
+| `min` | `number \| null` | `null` | Custom per-entity minimum (defaults to `attributes.min` or `device_class` range). |
+| `max` | `number \| null` | `null` | Custom per-entity maximum (defaults to `attributes.max` or `device_class` range). |
+| `bipolar` | `boolean` | `false` | Anchors `0` inside negative-to-positive ranges (`min < 0 < max`). |
+| `show_ticks` | `boolean` | `true` | Render warning/critical threshold ticks or guide lines. |
+| `show_target` | `boolean` | `true` | Render target/setpoint marker when `target` is configured or present on a `climate.*` entity. |
+| `target` | `number \| null` | `null` | Optional per-entity target/setpoint value. |
+| `color_mode` | `string` | `"severity"` | `"severity"` (3-Tier G/Y/R), `"climate"` (4-Tier Blue/G/Y/R), or `"primary"` (`--primary-color`). |
+| `threshold_unit` | `string` | `"value"` | Evaluate thresholds as `"value"` (raw sensor units) or `"percent"` (`0..100%` of span). |
+| `warning_threshold` | `number` | `60` | Warning (Yellow) threshold (raw sensor value or `%`). |
+| `critical_threshold` | `number` | `85` | Critical (Red) threshold (raw sensor value or `%`). |
+| `invert_severity` | `boolean` | `false` | Flip severity so low values are Red/Yellow (e.g., battery %, tank level). |
+| `decimals` | `number \| null` | `null` | Optional per-entity decimal precision override (`0..3`). |
 
 ---
 
