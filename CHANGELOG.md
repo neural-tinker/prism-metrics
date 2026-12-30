@@ -4,6 +4,17 @@ All notable changes to **Prism Metrics** (`prism-metrics`) are documented in thi
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.4] - 2026-12-30
+
+### Added
+- Top-of-drawer **Admin Lock** (`admin_lock: true` by default) visible only to Home Assistant Admins, hiding the Settings Gear and locking card settings for non-admin accounts while keeping all controls available to Admins.
+- **MDI-First `<ha-icon icon="mdi:...">` iconography** across card chrome, telemetry entity badges, suite headers, and editor controls (with offline/Cast inline SVG fallback only when `<ha-icon>` is unregistered).
+- Support for `hass.formatEntityName` for automatic Home Assistant entity display naming.
+
+### Changed
+- Upgraded `<prism-*-editor>` to lazy-warm Home Assistant's native `<ha-selector>` entity & MDI icon pickers in View Mode with memoized schemas, domain-scoped `hass` signature diffing, and `:focus-within` / pointer interaction deferral.
+- Switched `.settings-drawer` to non-`transform` `inset-inline-end` positioning with soft-keyboard `resize` focus guarding for iOS/Android Companion Apps.
+
 ## [1.1.3] - 2026-12-13
 
 ### Added

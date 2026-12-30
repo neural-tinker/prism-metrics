@@ -1,6 +1,6 @@
 /*!
  * Prism Metrics (prism-metrics)
- * @version 1.1.3
+ * @version 1.1.4
  * @author neural-tinker
  * @license MIT
  * Copyright (c) 2026 neural-tinker
@@ -11,11 +11,43 @@ const SUITE_TAG = "prism-metrics";
 const PRIMARY_CARD_TAG = "prism-bar";
 const SUITE_TITLE = "Prism Metrics";
 const CARD_TITLE = "Prism Metrics";
-const CARD_VERSION = "1.1.3";
+const CARD_VERSION = "1.1.4";
 const CARD_DESCRIPTION = "7-card zero-helper Home Assistant visual telemetry suite (Bar, Gauge, Sparkline, Radial, Stat, Stack & Bullet) with 2D/3D styling and 3-tier severity coloring.";
 const ASSET_BASE_URL = `/local/cards/${SUITE_TAG}/assets`;
 const SAVE_DEBOUNCE_MS = 400;
 const HISTORY_CACHE_TTL_MS = 60000;
+const USER_SPECIFIC_KEYS = Object.freeze(new Set());
+const HAS_USER_SPECIFIC_SETTINGS = USER_SPECIFIC_KEYS.size > 0;
+
+/**
+ * HTML-entity escaper for template attributes/text when unavoidable.
+ * Dynamic entity states, units, names, and config strings use `.textContent`.
+ */
+function escapeHtml(value) {
+  return String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function formatHaEntityName(hass, stateObj, nameConfig) {
+  if (typeof nameConfig === "string" && nameConfig.trim()) {
+    return nameConfig.trim();
+  }
+  if (stateObj && hass && typeof hass.formatEntityName === "function") {
+    try {
+      const formatted = hass.formatEntityName(stateObj);
+      if (typeof formatted === "string" && formatted.trim()) {
+        return formatted.trim();
+      }
+    } catch (_) {
+      // Fall back to friendly_name / entity_id
+    }
+  }
+  return stateObj?.attributes?.friendly_name || "";
+}
 
 /**
  * Home Assistant Companion App Haptics (`window` `CustomEvent("haptic")`, zero audio).
@@ -186,9 +218,9 @@ const KNOWN_UNIT_VALUES = new Set(
 );
 
 /**
- * Built-in crisp 24x24 MDI vector path catalog so standalone sandboxes,
- * `<hui-card-picker>`, and Google Cast receivers always display icons cleanly
- * even before Home Assistant icon sets finish lazy-loading.
+ * Offline 24x24 MDI vector fallback catalog used strictly when Home Assistant's
+ * built-in `<ha-icon>` custom element is not registered (e.g. bare Cast receiver
+ * or isolated unit test). Built-in `<ha-icon icon="mdi:...">` always takes first priority.
  */
 const MDI_ICON_PATHS = Object.freeze({
   "mdi:thermometer":
@@ -210,9 +242,12 @@ const MDI_ICON_PATHS = Object.freeze({
   "mdi:gauge":
     "M12 16A3 3 0 0 1 9 13C9 11.88 9.61 10.9 10.5 10.39L20.21 4.77L14.68 14.35C14.18 15.33 13.17 16 12 16M12 3C13.81 3 15.5 3.5 16.97 4.32L14.87 5.53C14 5.19 13 5 12 5A8 8 0 0 0 4 13C4 15.21 4.89 17.21 6.34 18.65H6.35C6.74 19.04 6.74 19.67 6.35 20.06C5.96 20.45 5.32 20.45 4.93 20.07V20.07C3.12 18.26 2 15.76 2 13A10 10 0 0 1 12 3M22 13C22 15.76 20.88 18.26 19.07 20.07V20.07C18.68 20.45 18.05 20.45 17.66 20.06C17.27 19.67 17.27 19.04 17.66 18.65V18.65C19.11 17.2 20 15.21 20 13C20 12 19.81 11 19.46 10.1L20.67 8C21.5 9.5 22 11.18 22 13Z",
   "mdi:chart-bar": "M22 21H2V3H4V19H6V10H10V19H12V6H16V19H18V14H22V21Z",
+  "mdi:chart-bar-stacked": "M22 21H2V3H4V19H6V17H10V19H12V16H16V19H18V17H22V21M18 14H22V16H18V14M12 6H16V9H12V6M16 15H12V10H16V15M6 10H10V12H6V10M10 16H6V13H10V16Z",
   "mdi:chart-line": "M16 11.78L20.24 4.45L21.97 5.45L16.74 14.5L10.23 10.75L5.46 19H22V21H2V3H4V17.54L9.5 8L16 11.78Z",
+  "mdi:chart-areaspline": "M17.45 15.18L22 7.31V19L22 21H2V3H4V15.54L9.5 6L16 9.78L20.24 2.45L21.97 3.45L16.74 12.5L10.23 8.75L4.31 19H6.57L10.96 11.44L17.45 15.18Z",
   "mdi:chart-donut":
     "M13 2.05V5.08C16.39 5.57 19 8.47 19 12C19 12.9 18.82 13.75 18.5 14.54L21.12 16.07C21.68 14.83 22 13.45 22 12C22 6.82 18.05 2.55 13 2.05M12 19A7 7 0 0 1 5 12C5 8.47 7.61 5.57 11 5.08V2.05C5.94 2.55 2 6.81 2 12A10 10 0 0 0 17.66 20.24L16.05 17.57C14.9 18.47 13.5 19 12 19Z",
+  "mdi:numeric": "M4 17V9H2V7H6V17H4M22 15C22 16.11 21.1 17 20 17H16V15H20V13H18V11H20V9H16V7H20A2 2 0 0 1 22 9V10.5A1.5 1.5 0 0 1 20.5 12A1.5 1.5 0 0 1 22 13.5V15M14 15V17H8V13C8 11.89 8.9 11 10 11H12V9H8V7H12A2 2 0 0 1 14 9V11C14 12.11 13.1 13 12 13H10V15H14Z",
   "mdi:water": "M12 20A6 6 0 0 1 6 14C6 10 12 3.25 12 3.25S18 10 18 14A6 6 0 0 1 12 20Z",
   "mdi:memory":
     "M17 17H7V7H17M21 11V9H19V7C19 5.89 18.1 5 17 5H15V3H13V5H11V3H9V5H7C5.89 5 5 5.89 5 7V9H3V11H5V13H3V15H5V17A2 2 0 0 0 7 19H9V21H11V19H13V21H15V19H17A2 2 0 0 0 19 17V15H21V13H19V11M15 15H9V9H15V15Z",
@@ -236,6 +271,21 @@ const MDI_ICON_PATHS = Object.freeze({
     "M12.74 5.47C15.1 6.5 16.35 9.03 15.92 11.46C17.19 12.56 18 14.19 18 16V16.17C19.65 16.58 21 18.14 21 20A4 4 0 0 1 17 24H6A5 5 0 0 1 1 19C1 16.36 3.06 14.22 5.65 14.03C6.63 11.67 8.95 10 11.67 10C12.35 10 13 10.11 13.62 10.31C13.86 8.7 13 7.05 11.45 6.37C9.9 5.69 8.1 6.24 7.21 7.64L5.53 6.57C7 4.24 10.03 4.29 12.74 5.47M12 2L13.09 4.26L15.5 4.63L13.75 6.34L14.18 8.75L12 7.61L9.82 8.75L10.25 6.34L8.5 4.63L10.91 4.26L12 2Z",
   "mdi:white-balance-sunny":
     "M3.55 19.09L4.96 20.5L6.76 18.71L5.34 17.29M12 6C8.69 6 6 8.69 6 12S8.69 18 12 18 18 15.31 18 12C18 8.68 15.31 6 12 6M20 13H23V11H20M17.24 18.71L19.04 20.5L20.45 19.09L18.66 17.29M20.45 5L19.04 3.6L17.24 5.39L18.66 6.81M13 1H11V4H13M6.76 5.39L4.96 3.6L3.55 5L5.34 6.81L6.76 5.39M1 13H4V11H1M13 20H11V23H13",
+  "mdi:cog":
+    "M12 15.5A3.5 3.5 0 0 1 8.5 12A3.5 3.5 0 0 1 12 8.5A3.5 3.5 0 0 1 15.5 12A3.5 3.5 0 0 1 12 15.5M19.43 12.97C19.47 12.65 19.5 12.33 19.5 12C19.5 11.67 19.47 11.34 19.43 11L21.54 9.37C21.73 9.22 21.78 8.95 21.66 8.73L19.66 5.27C19.54 5.05 19.27 4.96 19.05 5.05L16.56 6.05C16.04 5.66 15.5 5.32 14.87 5.07L14.5 2.42C14.46 2.18 14.25 2 14 2H10C9.75 2 9.54 2.18 9.5 2.42L9.13 5.07C8.5 5.32 7.96 5.66 7.44 6.05L4.95 5.05C4.73 4.96 4.46 5.05 4.34 5.27L2.34 8.73C2.21 8.95 2.27 9.22 2.46 9.37L4.57 11C4.53 11.34 4.5 11.67 4.5 12C4.5 12.33 4.53 12.65 4.57 12.97L2.46 14.63C2.27 14.78 2.21 15.05 2.34 15.27L4.34 18.73C4.46 18.95 4.73 19.03 4.95 18.95L7.44 17.94C7.96 18.34 8.5 18.68 9.13 18.93L9.5 21.58C9.54 21.82 9.75 22 10 22H14C14.25 22 14.46 21.82 14.5 21.58L14.87 18.93C15.5 18.67 16.04 18.34 16.56 17.94L19.05 18.95C19.27 19.03 19.54 18.95 19.66 18.73L21.66 15.27C21.78 15.05 21.73 14.78 21.54 14.63L19.43 12.97Z",
+  "mdi:close":
+    "M19 6.41L17.59 5L12 10.59L6.41 5L5 6.41L10.59 12L5 17.59L6.41 19L12 13.41L17.59 19L19 17.59L13.41 12L19 6.41Z",
+  "mdi:shield-lock-outline":
+    "M21 11C21 16.55 17.16 21.74 12 23C6.84 21.74 3 16.55 3 11V5L12 1L21 5V11M12 21C15.75 20 19 15.54 19 11.22V6.3L12 3.18L5 6.3V11.22C5 15.54 8.25 20 12 21M14.8 11V9.5C14.8 8.1 13.4 7 12 7S9.2 8.1 9.2 9.5V11C8.6 11 8 11.6 8 12.2V15.7C8 16.4 8.6 17 9.2 17H14.7C15.4 17 16 16.4 16 15.8V12.3C16 11.6 15.4 11 14.8 11M13.5 11H10.5V9.5C10.5 8.7 11.2 8.2 12 8.2S13.5 8.7 13.5 9.5V11Z",
+  "mdi:restore":
+    "M13 3A9 9 0 0 0 4 12H1L4.89 15.89L4.96 16.03L9 12H6A7 7 0 0 1 13 5A7 7 0 0 1 20 12A7 7 0 0 1 13 19C11.07 19 9.32 18.21 8.06 16.94L6.64 18.36C8.27 20 10.5 21 13 21A9 9 0 0 0 22 12A9 9 0 0 0 13 3Z",
+  "mdi:plus": "M19 13H13V19H11V13H5V11H11V5H13V11H19V13Z",
+  "mdi:arrow-up": "M13 20H11V8L5.5 13.5L4.08 12.08L12 4.16L19.92 12.08L18.5 13.5L13 8V20Z",
+  "mdi:arrow-down": "M11 4H13V16L18.5 10.5L19.92 11.92L12 19.84L4.08 11.92L5.5 10.5L11 16V4Z",
+  "mdi:delete-outline":
+    "M6 19A2 2 0 0 0 8 21H16A2 2 0 0 0 18 19V7H6V19M8 9H16V19H8V9M15.5 4L14.5 3H9.5L8.5 4H5V6H19V4H15.5Z",
+  "mdi:chevron-down": "M7.41 8.58L12 13.17L16.59 8.58L18 10L12 16L6 10L7.41 8.58Z",
+  "mdi:chevron-right": "M8.59 16.58L13.17 12L8.59 7.41L10 6L16 12L10 18L8.59 16.58Z",
 });
 
 /**
@@ -557,6 +607,7 @@ const COLUMNS_SELECT_SPEC = Object.freeze({
 const DEFAULT_BAR_CONFIG = Object.freeze({
   type: "custom:prism-bar",
   card_id: null,
+  admin_lock: true,
   orientation: "horizontal", // "horizontal" | "vertical"
   bar_style: "3d", // "3d" | "flat"
   label_layout: "inline", // "inline" | "split"
@@ -581,6 +632,7 @@ const DEFAULT_BAR_CONFIG = Object.freeze({
 const DEFAULT_GAUGE_CONFIG = Object.freeze({
   type: "custom:prism-gauge",
   card_id: null,
+  admin_lock: true,
   arc_sweep: "240", // "180" | "240" | "270"
   bar_style: "3d", // "3d" | "flat"
   pointer_style: "needle", // "needle" | "cap" | "none"
@@ -606,6 +658,7 @@ const DEFAULT_GAUGE_CONFIG = Object.freeze({
 const DEFAULT_SPARKLINE_CONFIG = Object.freeze({
   type: "custom:prism-sparkline",
   card_id: null,
+  admin_lock: true,
   layout: "rows", // "rows" | "grid"
   bar_style: "3d", // "3d" | "flat"
   hours_to_show: 24, // 1 | 6 | 12 | 24 | 48 | 72 | 168
@@ -632,6 +685,7 @@ const DEFAULT_SPARKLINE_CONFIG = Object.freeze({
 const DEFAULT_RADIAL_CONFIG = Object.freeze({
   type: "custom:prism-radial",
   card_id: null,
+  admin_lock: true,
   radial_mode: "concentric", // "concentric" | "rings"
   bar_style: "3d", // "3d" | "flat"
   ring_sweep: "360", // "360" | "270"
@@ -657,6 +711,7 @@ const DEFAULT_RADIAL_CONFIG = Object.freeze({
 const DEFAULT_STAT_CONFIG = Object.freeze({
   type: "custom:prism-stat",
   card_id: null,
+  admin_lock: true,
   columns: 0, // 0 = auto, 1..4
   bar_style: "3d", // "3d" | "flat"
   accent_style: "top", // "top" | "left" | "badge" | "none"
@@ -681,6 +736,7 @@ const DEFAULT_STAT_CONFIG = Object.freeze({
 const DEFAULT_STACK_CONFIG = Object.freeze({
   type: "custom:prism-stack",
   card_id: null,
+  admin_lock: true,
   orientation: "horizontal", // "horizontal" | "vertical"
   bar_style: "3d", // "3d" | "flat"
   stack_basis: "sum", // "sum" | "capacity"
@@ -708,6 +764,7 @@ const DEFAULT_STACK_CONFIG = Object.freeze({
 const DEFAULT_BULLET_CONFIG = Object.freeze({
   type: "custom:prism-bullet",
   card_id: null,
+  admin_lock: true,
   orientation: "horizontal", // "horizontal" | "vertical"
   bar_style: "3d", // "3d" | "flat"
   track_height: 32, // 22..56 px
@@ -728,19 +785,40 @@ const DEFAULT_BULLET_CONFIG = Object.freeze({
   entities: FOUR_TILE_ENTITIES,
 });
 
-const DEFAULT_METRICS_CONFIG = Object.freeze({
-  ...DEFAULT_BAR_CONFIG,
+const DEFAULT_CONFIG = Object.freeze({
   type: "custom:prism-metrics",
+  card_id: null,
+  admin_lock: true,
   chart_type: "suite", // "suite" | "bar" | "gauge" | "sparkline" | "radial" | "stat" | "stack" | "bullet"
+  orientation: "horizontal",
+  bar_style: "3d",
+  label_layout: "inline",
   title: "Prism Metrics Suite",
+  show_header: true,
+  show_icon: true,
+  show_name: true,
+  show_value: true,
+  haptics: true,
+  bar_height: 38,
+  column_height: 168,
+  decimals: -1,
+  scaling_mode: "independent",
+  shared_auto_range: true,
+  shared_min: 0,
+  shared_max: 100,
+  height_mode: "auto",
+  card_height: 320,
+  entities: DEFAULT_ENTITIES,
 });
+
+const DEFAULT_METRICS_CONFIG = DEFAULT_CONFIG;
 
 const CARD_SPECS = Object.freeze({
   "prism-bar": Object.freeze({
     cardTag: "prism-bar",
     title: "Prism Bar",
     sectionTitle: "Layout & Bar Style",
-    addEntityLabel: "+ Add Entity Bar",
+    addEntityLabel: "Add Entity Bar",
     pickerPill: "2D / 3D Bars",
     description:
       "Modern multi-entity horizontal & vertical telemetry bar card with 2D/3D styling, shared/independent scaling, and 3-tier severity coloring.",
@@ -806,7 +884,7 @@ const CARD_SPECS = Object.freeze({
     cardTag: "prism-gauge",
     title: "Prism Gauge",
     sectionTitle: "Dial & Gauge Style",
-    addEntityLabel: "+ Add Entity Gauge",
+    addEntityLabel: "Add Entity Gauge",
     pickerPill: "2D / 3D Gauges",
     description:
       "Multi-entity semicircular, horseshoe, and speedometer dial gauges with 2D/3D arcs, needle or bead pointers, target markers, and 3-tier severity coloring.",
@@ -874,7 +952,7 @@ const CARD_SPECS = Object.freeze({
     cardTag: "prism-sparkline",
     title: "Prism Sparkline",
     sectionTitle: "History & Sparkline Style",
-    addEntityLabel: "+ Add Entity Sparkline",
+    addEntityLabel: "Add Entity Sparkline",
     pickerPill: "Live History Trends",
     description:
       "Multi-entity live Home Assistant history trend & area sparklines with 2D/3D fills, monotone spline/step curves, min/avg/max badges, and 3-tier severity coloring.",
@@ -958,7 +1036,7 @@ const CARD_SPECS = Object.freeze({
     cardTag: "prism-radial",
     title: "Prism Radial",
     sectionTitle: "Radial & Ring Style",
-    addEntityLabel: "+ Add Entity Ring",
+    addEntityLabel: "Add Entity Ring",
     pickerPill: "Concentric & Donut",
     description:
       "Concentric multi-entity activity rings and circular donut meters with 2D/3D specular rings, interactive legend, target beads, and 3-tier severity coloring.",
@@ -1028,7 +1106,7 @@ const CARD_SPECS = Object.freeze({
     cardTag: "prism-stat",
     title: "Prism Stat",
     sectionTitle: "KPI Tile Style",
-    addEntityLabel: "+ Add KPI Entity Tile",
+    addEntityLabel: "Add KPI Entity Tile",
     pickerPill: "KPI & Delta Tiles",
     description:
       "Responsive multi-entity KPI stat tiles with 2D/3D severity accents, target delta variance badges, micro progress strips, and 3-tier severity coloring.",
@@ -1074,7 +1152,7 @@ const CARD_SPECS = Object.freeze({
     cardTag: "prism-stack",
     title: "Prism Stack",
     sectionTitle: "Stacked Breakdown Style",
-    addEntityLabel: "+ Add Breakdown Segment",
+    addEntityLabel: "Add Breakdown Segment",
     pickerPill: "Proportional Stack",
     description:
       "Proportional multi-entity stacked breakdown bar with 2D/3D segments, sum vs. capacity headroom modes, and interactive % share legend.",
@@ -1154,7 +1232,7 @@ const CARD_SPECS = Object.freeze({
     cardTag: "prism-bullet",
     title: "Prism Bullet",
     sectionTitle: "Bullet & Band Style",
-    addEntityLabel: "+ Add Bullet Metric",
+    addEntityLabel: "Add Bullet Metric",
     pickerPill: "Severity Band Bullet",
     description:
       "Quantitative-vs-qualitative bullet chart rendering Optimal/Warning/Critical background bands, 2D/3D inner measure beams, and comparative setpoint markers.",
@@ -1205,7 +1283,7 @@ const CARD_SPECS = Object.freeze({
     cardTag: "prism-metrics",
     title: "Prism Metrics Suite",
     sectionTitle: "Suite Mode & Surface",
-    addEntityLabel: "+ Add Suite Entity",
+    addEntityLabel: "Add Suite Entity",
     pickerPill: "7-Card Suite",
     description:
       "All-in-one Prism Metrics visual telemetry switcher & showcase supporting Suite Overview, Bar, Gauge, Sparkline, Radial, Stat, Stack, and Bullet views.",
@@ -1232,6 +1310,52 @@ const CARD_SPECS = Object.freeze({
           },
         ]),
       },
+      {
+        group: "grid-2",
+        rowId: "suite_bar_layout",
+        items: Object.freeze([
+          {
+            key: "orientation",
+            type: "select",
+            label: "Orientation",
+            rowId: "orientation",
+            options: Object.freeze([
+              { value: "horizontal", label: "Horizontal Rows" },
+              { value: "vertical", label: "Vertical Columns" },
+            ]),
+          },
+          {
+            key: "label_layout",
+            type: "select",
+            label: "Row Label Style",
+            rowId: "label_layout",
+            options: Object.freeze([
+              { value: "inline", label: "Inline Capsule" },
+              { value: "split", label: "Split Header Above Bar" },
+            ]),
+          },
+        ]),
+      },
+      {
+        key: "bar_height",
+        type: "range",
+        label: "Horizontal Bar Height",
+        min: 20,
+        max: 56,
+        step: 2,
+        unit: "px",
+        rowId: "bar_height",
+      },
+      {
+        key: "column_height",
+        type: "range",
+        label: "Vertical Track Height",
+        min: 100,
+        max: 280,
+        step: 8,
+        unit: "px",
+        rowId: "column_height",
+      },
       DECIMALS_SELECT_SPEC,
       ...SCALING_CONTROLS,
       ...SHARED_TAIL_CONTROLS,
@@ -1240,24 +1364,37 @@ const CARD_SPECS = Object.freeze({
 });
 
 /* -------------------------------------------------------------------------- */
-/* Home Assistant Lazy-Loaded Form Selector Loader                            */
+/* Home Assistant Lazy-Loaded Form Selector Loader & Memoized Descriptors     */
 /* -------------------------------------------------------------------------- */
+
+const MEMOIZED_HA_ENTITY_SELECTOR = Object.freeze({
+  entity: Object.freeze({}),
+});
+const MEMOIZED_HA_ICON_SELECTOR = Object.freeze({
+  icon: Object.freeze({ placeholder: "mdi:gauge" }),
+});
+
+function getMemoizedPrismHaSelector(kind) {
+  return kind === "entity" ? MEMOIZED_HA_ENTITY_SELECTOR : MEMOIZED_HA_ICON_SELECTOR;
+}
 
 let haSelectorsLoadPromise = null;
 
 function ensureHaSelectorsLoaded() {
-  if (typeof customElements === "undefined") return Promise.resolve();
+  if (typeof customElements === "undefined" || typeof window === "undefined") {
+    return Promise.resolve(false);
+  }
   if (
     customElements.get("ha-selector") ||
     (customElements.get("ha-entity-picker") && customElements.get("ha-icon-picker"))
   ) {
-    return Promise.resolve();
+    return Promise.resolve(true);
   }
   if (haSelectorsLoadPromise) return haSelectorsLoadPromise;
 
   haSelectorsLoadPromise = (async () => {
     try {
-      if (typeof window !== "undefined" && typeof window.loadCardHelpers === "function") {
+      if (typeof window.loadCardHelpers === "function") {
         const helpers = await window.loadCardHelpers();
         if (helpers && typeof helpers.createCardElement === "function") {
           const card = await helpers.createCardElement({ type: "entities", entities: [] });
@@ -1274,6 +1411,26 @@ function ensureHaSelectorsLoaded() {
     } catch (_) {
       // Ignore in standalone/unit environments without HA frontend chunks
     }
+    if (
+      customElements.get("ha-selector") ||
+      (customElements.get("ha-entity-picker") && customElements.get("ha-icon-picker"))
+    ) {
+      return true;
+    }
+    if (typeof customElements.whenDefined === "function") {
+      const defined = await Promise.race([
+        customElements.whenDefined("ha-selector").then(() => true),
+        new Promise((resolve) => setTimeout(() => resolve(false), 1800)),
+      ]);
+      if (defined) {
+        return true;
+      }
+    }
+    haSelectorsLoadPromise = null;
+    return Boolean(
+      customElements.get("ha-selector") ||
+        (customElements.get("ha-entity-picker") && customElements.get("ha-icon-picker"))
+    );
   })();
 
   return haSelectorsLoadPromise;
@@ -1364,16 +1521,20 @@ function normalizeEntityItem(raw, index = 0, legacyFallbacks = {}) {
   const warnCandidate = Number(
     obj.warning_threshold ?? legacyFallbacks.warning_threshold ?? DEFAULT_ENTITY_SETTINGS.warning_threshold
   );
-  const warningThreshold = Number.isFinite(warnCandidate)
+  const rawWarningThreshold = Number.isFinite(warnCandidate)
     ? warnCandidate
     : DEFAULT_ENTITY_SETTINGS.warning_threshold;
+  const warningThreshold =
+    thresholdUnit === "percent" ? clampNumber(rawWarningThreshold, 0, 100) : rawWarningThreshold;
 
   const critCandidate = Number(
     obj.critical_threshold ?? legacyFallbacks.critical_threshold ?? DEFAULT_ENTITY_SETTINGS.critical_threshold
   );
-  const criticalThreshold = Number.isFinite(critCandidate)
+  const rawCriticalThreshold = Number.isFinite(critCandidate)
     ? critCandidate
     : DEFAULT_ENTITY_SETTINGS.critical_threshold;
+  const criticalThreshold =
+    thresholdUnit === "percent" ? clampNumber(rawCriticalThreshold, 0, 100) : rawCriticalThreshold;
 
   const showTicks =
     obj.show_ticks !== undefined
@@ -1512,6 +1673,7 @@ function normalizeConfig(rawConfig, cardTag = PRIMARY_CARD_TAG) {
     card_id: incoming.card_id || null,
     bar_style: barStyle,
     title: typeof incoming.title === "string" ? incoming.title : baseDefaults.title,
+    admin_lock: incoming.admin_lock !== false,
     show_header: incoming.show_header !== false,
     show_icon: incoming.show_icon !== false,
     show_name: incoming.show_name !== false,
@@ -1743,8 +1905,84 @@ function clearLocalConfigOverride(storagePrefix, cardId) {
   }
 }
 
+function getAdminLockStorageKey(storagePrefix, cardId) {
+  return `${getStorageKey(storagePrefix, cardId)}_admin_lock`;
+}
+
+function readLocalAdminLockOverride(storagePrefix, cardId, expectedBaseSig = null) {
+  try {
+    const key = getAdminLockStorageKey(storagePrefix, cardId);
+    const raw = window.localStorage.getItem(key);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object" || typeof parsed.admin_lock !== "boolean") {
+      return null;
+    }
+    if (
+      expectedBaseSig &&
+      typeof parsed.base_sig === "string" &&
+      parsed.base_sig.length > 0 &&
+      parsed.base_sig !== expectedBaseSig
+    ) {
+      window.localStorage.removeItem(key);
+      return null;
+    }
+    return {
+      base_sig: typeof parsed.base_sig === "string" ? parsed.base_sig : "",
+      updated_at: Number(parsed.updated_at) || 0,
+      admin_lock: Boolean(parsed.admin_lock),
+    };
+  } catch (_) {
+    return null;
+  }
+}
+
+function writeLocalAdminLockOverride(
+  storagePrefix,
+  cardId,
+  adminLock,
+  baseSig = "",
+  updatedAt = Date.now()
+) {
+  const envelope = {
+    base_sig: baseSig || "",
+    updated_at: Number(updatedAt) || Date.now(),
+    admin_lock: Boolean(adminLock),
+  };
+  try {
+    window.localStorage.setItem(
+      getAdminLockStorageKey(storagePrefix, cardId),
+      JSON.stringify(envelope)
+    );
+  } catch (_) {
+    // Ignore storage quota or private-browsing restrictions
+  }
+  return envelope;
+}
+
+function clearLocalAdminLockOverride(storagePrefix, cardId) {
+  try {
+    window.localStorage.removeItem(getAdminLockStorageKey(storagePrefix, cardId));
+  } catch (_) {
+    // Ignore storage errors
+  }
+}
+
+function sanitizeOverrideForCaller(candidateConfig, isLocked, isAdmin) {
+  if (!candidateConfig || typeof candidateConfig !== "object") return {};
+  if (isAdmin || !isLocked) return candidateConfig;
+  const filtered = {};
+  for (const key of USER_SPECIFIC_KEYS) {
+    if (Object.prototype.hasOwnProperty.call(candidateConfig, key)) {
+      filtered[key] = candidateConfig[key];
+    }
+  }
+  return filtered;
+}
+
 function clearUserConfigOverride(hass, storagePrefix, cardId) {
   clearLocalConfigOverride(storagePrefix, cardId);
+  clearLocalAdminLockOverride(storagePrefix, cardId);
   if (hass && typeof hass.callWS === "function") {
     Promise.resolve(
       hass.callWS({
@@ -2018,8 +2256,7 @@ const PrismCore = Object.freeze({
           : autoUnit;
 
     const displayName =
-      (itemCfg.name && itemCfg.name.trim()) ||
-      attrs.friendly_name ||
+      formatHaEntityName(hass, stateObj, itemCfg.name) ||
       (entityId ? this.humanizeEntityId(entityId) : `Sensor ${index + 1}`);
 
     const icon =
@@ -2636,7 +2873,16 @@ const PrismHistoryManager = (() => {
     const entityIds = Array.from(new Set(pendingRecs.map((r) => r.entityId)));
     const batchKey = `${hours}|${entityIds.sort().join(",")}`;
     if (inFlight.has(batchKey)) {
-      return inFlight.get(batchKey);
+      const existing = inFlight.get(batchKey);
+      if (typeof onResolved === "function") {
+        existing.callbacks.add(onResolved);
+      }
+      return existing.promise;
+    }
+
+    const callbacks = new Set();
+    if (typeof onResolved === "function") {
+      callbacks.add(onResolved);
     }
 
     const needsAttrs = pendingRecs.some(
@@ -2644,13 +2890,15 @@ const PrismHistoryManager = (() => {
         Boolean(r.attribute) ||
         r.entityId.startsWith("climate.") ||
         r.entityId.startsWith("weather.") ||
-        r.entityId.startsWith("light.")
+        r.entityId.startsWith("light.") ||
+        r.entityId.startsWith("sun.") ||
+        r.entityId.startsWith("media_player.")
     );
 
     const startTimeIso = new Date(now - hours * 3600 * 1000).toISOString();
     const endTimeIso = new Date(now).toISOString();
 
-    const p = (async () => {
+    const promise = (async () => {
       let updatedAny = false;
       try {
         const res = await hass.callWS({
@@ -2667,6 +2915,7 @@ const PrismHistoryManager = (() => {
           for (const rec of pendingRecs) {
             const rawList = res[rec.entityId];
             const key = `${rec.entityId}|${rec.attribute || ""}|${hours}`;
+            const domain = rec.entityId.includes(".") ? rec.entityId.split(".")[0] : "";
             const extracted = [];
 
             if (Array.isArray(rawList)) {
@@ -2682,15 +2931,36 @@ const PrismHistoryManager = (() => {
 
                 const attrs = row.a || row.attributes || {};
                 const rawState = row.s !== undefined ? row.s : row.state;
+                const stLower = String(rawState ?? "").trim().toLowerCase();
+                if (stLower === "" || stLower === "unavailable" || stLower === "unknown") {
+                  continue;
+                }
+
                 let val = null;
                 if (rec.attribute && attrs[rec.attribute] !== undefined) {
                   val = toOptionalNumber(attrs[rec.attribute]);
                 } else {
                   val = toOptionalNumber(rawState);
-                  if (val === null && rec.entityId.startsWith("climate.")) {
-                    val = toOptionalNumber(attrs.current_temperature);
-                  } else if (val === null && rec.entityId.startsWith("weather.")) {
+                  if (val === null && domain === "climate") {
+                    val = toOptionalNumber(attrs.current_temperature ?? attrs.temperature);
+                  } else if (val === null && domain === "weather") {
                     val = toOptionalNumber(attrs.temperature);
+                  } else if (val === null && domain === "light") {
+                    if (stLower === "off") {
+                      val = 0;
+                    } else if (attrs.brightness !== undefined) {
+                      const br = toOptionalNumber(attrs.brightness);
+                      val = br !== null ? Math.round((br / 255) * 100) : stLower === "on" ? 100 : null;
+                    } else if (stLower === "on") {
+                      val = 100;
+                    }
+                  } else if (val === null && domain === "sun") {
+                    val = toOptionalNumber(attrs.elevation);
+                  } else if (val === null && domain === "media_player") {
+                    const vol = toOptionalNumber(attrs.volume_level);
+                    val = vol !== null ? Math.round(vol * 100) : null;
+                  } else if (val === null && (domain === "binary_sensor" || domain === "switch")) {
+                    val = stLower === "on" ? 100 : stLower === "off" ? 0 : null;
                   }
                 }
                 if (val !== null) {
@@ -2721,13 +2991,17 @@ const PrismHistoryManager = (() => {
         inFlight.delete(batchKey);
       }
 
-      if (updatedAny && typeof onResolved === "function") {
-        onResolved();
+      if (updatedAny) {
+        for (const cb of callbacks) {
+          try {
+            cb();
+          } catch (_) {}
+        }
       }
     })();
 
-    inFlight.set(batchKey, p);
-    return p;
+    inFlight.set(batchKey, { promise, callbacks });
+    return promise;
   }
 
   return Object.freeze({
@@ -2744,10 +3018,10 @@ function buildUnitSelectOptionsHTML() {
   const parts = [];
   for (const grp of UNIT_OVERRIDE_GROUPS) {
     if (grp.group) {
-      parts.push(`<optgroup label="${grp.group}">`);
+      parts.push(`<optgroup label="${escapeHtml(grp.group)}">`);
     }
     for (const opt of grp.options) {
-      parts.push(`<option value="${opt.value}">${opt.label}</option>`);
+      parts.push(`<option value="${escapeHtml(opt.value)}">${escapeHtml(opt.label)}</option>`);
     }
     if (grp.group) {
       parts.push("</optgroup>");
@@ -2757,6 +3031,22 @@ function buildUnitSelectOptionsHTML() {
 }
 
 const UNIT_OPTIONS_HTML = buildUnitSelectOptionsHTML();
+
+const PICKER_TELEMETRY_DOMAINS = Object.freeze(
+  new Set([
+    "sensor",
+    "climate",
+    "weather",
+    "number",
+    "counter",
+    "light",
+    "sun",
+    "media_player",
+    "binary_sensor",
+    "switch",
+    "input_number",
+  ])
+);
 
 function flattenSpecControls(entries) {
   const flat = [];
@@ -2777,15 +3067,17 @@ function flattenSpecControls(entries) {
 }
 
 function renderControlFieldHTML(def) {
-  const rowAttr = def.rowId ? ` data-row="${def.rowId}"` : "";
-  const id = `ctrl-${def.key}`;
+  const rowAttr = def.rowId ? ` data-row="${escapeHtml(def.rowId)}"` : "";
+  const id = `ctrl-${escapeHtml(def.key)}`;
+  const keyAttr = escapeHtml(def.key);
+  const labelHtml = escapeHtml(def.label);
 
   if (def.type === "boolean") {
     const hapticAttr = def.key === "haptics" ? "" : ' data-haptic="light"';
     return `
       <div class="control-row inline"${rowAttr}>
-        <label class="control-header" for="${id}">${def.label}</label>
-        <input id="${id}" type="checkbox" data-key="${def.key}"${hapticAttr} />
+        <label class="control-header" for="${id}">${labelHtml}</label>
+        <input id="${id}" type="checkbox" data-key="${keyAttr}"${hapticAttr} />
       </div>
     `;
   }
@@ -2794,10 +3086,10 @@ function renderControlFieldHTML(def) {
     const hapticAttr = def.key === "haptics" ? "" : ' data-haptic="light"';
     return `
       <div class="control-row"${rowAttr}>
-        <label class="control-header" for="${id}">${def.label}</label>
+        <label class="control-header" for="${id}">${labelHtml}</label>
         <div class="checkbox-field-box">
           <span>Enabled</span>
-          <input id="${id}" type="checkbox" data-key="${def.key}"${hapticAttr} />
+          <input id="${id}" type="checkbox" data-key="${keyAttr}"${hapticAttr} />
         </div>
       </div>
     `;
@@ -2805,12 +3097,12 @@ function renderControlFieldHTML(def) {
 
   if (def.type === "select" || def.type === "select_number") {
     const opts = (def.options || [])
-      .map((o) => `<option value="${o.value}">${o.label}</option>`)
+      .map((o) => `<option value="${escapeHtml(o.value)}">${escapeHtml(o.label)}</option>`)
       .join("");
     return `
       <div class="control-row"${rowAttr}>
-        <label class="control-header" for="${id}">${def.label}</label>
-        <select id="${id}" data-key="${def.key}">${opts}</select>
+        <label class="control-header" for="${id}">${labelHtml}</label>
+        <select id="${id}" data-key="${keyAttr}">${opts}</select>
       </div>
     `;
   }
@@ -2819,16 +3111,16 @@ function renderControlFieldHTML(def) {
     return `
       <div class="control-row"${rowAttr}>
         <div class="control-header">
-          <label for="${id}">${def.label}</label>
-          <span class="value-badge" data-badge-for="${def.key}"></span>
+          <label for="${id}">${labelHtml}</label>
+          <span class="value-badge" data-badge-for="${keyAttr}"></span>
         </div>
         <input
           id="${id}"
           type="range"
-          min="${def.min}"
-          max="${def.max}"
-          step="${def.step || 1}"
-          data-key="${def.key}"
+          min="${escapeHtml(def.min)}"
+          max="${escapeHtml(def.max)}"
+          step="${escapeHtml(def.step || 1)}"
+          data-key="${keyAttr}"
         />
       </div>
     `;
@@ -2837,20 +3129,20 @@ function renderControlFieldHTML(def) {
   if (def.type === "number") {
     return `
       <div class="control-row"${rowAttr}>
-        <label class="control-header" for="${id}">${def.label}</label>
-        <input id="${id}" type="number" step="any" data-key="${def.key}" />
+        <label class="control-header" for="${id}">${labelHtml}</label>
+        <input id="${id}" type="number" step="any" data-key="${keyAttr}" />
       </div>
     `;
   }
 
   return `
     <div class="control-row"${rowAttr}>
-      <label class="control-header" for="${id}">${def.label}</label>
+      <label class="control-header" for="${id}">${labelHtml}</label>
       <input
         id="${id}"
         type="text"
-        data-key="${def.key}"
-        placeholder="${def.placeholder || ""}"
+        data-key="${keyAttr}"
+        placeholder="${escapeHtml(def.placeholder || "")}"
       />
     </div>
   `;
@@ -2860,17 +3152,17 @@ function renderControlSectionBodyHTML(entries) {
   return (entries || [])
     .map((entry) => {
       if (entry.group === "grid-2") {
-        const rowAttr = entry.rowId ? ` data-row="${entry.rowId}"` : "";
+        const rowAttr = entry.rowId ? ` data-row="${escapeHtml(entry.rowId)}"` : "";
         return `<div class="grid-2"${rowAttr}>${entry.items.map(renderControlFieldHTML).join("")}</div>`;
       }
       if (entry.group === "toggle-strip") {
-        const rowAttr = entry.rowId ? ` data-row="${entry.rowId}"` : "";
+        const rowAttr = entry.rowId ? ` data-row="${escapeHtml(entry.rowId)}"` : "";
         const toggles = entry.items
           .map(
             (t) => `
             <div class="control-row inline">
-              <label class="control-header" for="ctrl-${t.key}">${t.label}</label>
-              <input id="ctrl-${t.key}" type="checkbox" data-key="${t.key}"${t.key === "haptics" ? "" : ' data-haptic="light"'} />
+              <label class="control-header" for="ctrl-${escapeHtml(t.key)}">${escapeHtml(t.label)}</label>
+              <input id="ctrl-${escapeHtml(t.key)}" type="checkbox" data-key="${escapeHtml(t.key)}"${t.key === "haptics" ? "" : ' data-haptic="light"'} />
             </div>
           `
           )
@@ -2896,12 +3188,22 @@ class PrismBaseEditor extends HTMLElement {
     this.attachShadow({ mode: "open" });
     this._config = normalizeConfig(this._spec.defaultConfig, this.constructor.cardTag);
     this._hass = null;
+    this._lovelace = null;
     this._rendered = false;
     this._hapticsBound = false;
     this._lastSelectionHaptic = 0;
     this._expandedEntityIdx = 0;
     this._entitySignature = "";
+    this._waitingForHaSelectorDef = false;
     this._flatControls = flattenSpecControls(this._spec.controls);
+  }
+
+  set lovelace(value) {
+    this._lovelace = value;
+  }
+
+  get lovelace() {
+    return this._lovelace;
   }
 
   _initHaptics() {
@@ -2932,34 +3234,143 @@ class PrismBaseEditor extends HTMLElement {
     dispatchCompanionHaptic(type);
   }
 
-  connectedCallback() {
-    if (this._hass) {
+  _warmHaSelectorsIfNeeded() {
+    if (typeof customElements === "undefined") return;
+    if (!customElements.get("ha-selector")) {
       ensureHaSelectorsLoaded().then(() => {
         if (this.isConnected && this._rendered) {
-          this._upgradeHaPickerSlots();
+          this._syncHaPickers();
         }
       });
+      if (!this._waitingForHaSelectorDef && typeof customElements.whenDefined === "function") {
+        this._waitingForHaSelectorDef = true;
+        customElements
+          .whenDefined("ha-selector")
+          .then(() => {
+            this._waitingForHaSelectorDef = false;
+            if (this.isConnected && this._rendered) {
+              this._syncHaPickers();
+            }
+          })
+          .catch(() => {
+            this._waitingForHaSelectorDef = false;
+          });
+      }
+    }
+  }
+
+  connectedCallback() {
+    if (this._rendered) {
+      this._syncAdminLockVisibility();
+      this._syncHaPickers();
+    }
+    this._warmHaSelectorsIfNeeded();
+  }
+
+  disconnectedCallback() {
+    if (!this.shadowRoot) return;
+    for (const slotEl of this.shadowRoot.querySelectorAll("[data-picker-slot-for]")) {
+      if (slotEl._forgeFlushTimer) {
+        clearTimeout(slotEl._forgeFlushTimer);
+        slotEl._forgeFlushTimer = null;
+      }
+      slotEl._forgePointerBusy = false;
+      const nativeChild = slotEl.querySelector("ha-selector, ha-entity-picker, ha-icon-picker");
+      if (nativeChild) {
+        nativeChild.remove();
+        delete slotEl._syncFallbackPicker;
+        delete slotEl.dataset.mountedMode;
+        delete slotEl.dataset.domainSig;
+        delete slotEl.dataset.pendingHassSync;
+      }
     }
   }
 
   set hass(hass) {
+    const prevHass = this._hass;
+    const prevAdmin = prevHass?.user?.is_admin;
+    const prevUserId = prevHass?.user?.id;
     this._hass = hass;
     if (!this._rendered) return;
 
+    if (
+      prevHass === null ||
+      prevAdmin !== hass?.user?.is_admin ||
+      prevUserId !== hass?.user?.id
+    ) {
+      this._syncAdminLockVisibility();
+    }
+
     if (hass) {
-      ensureHaSelectorsLoaded().then(() => {
-        if (this._rendered) {
-          this._upgradeHaPickerSlots();
-          this._syncHaSelectorInstances();
-        }
-      });
-      this._upgradeHaPickerSlots();
-      this._syncHaSelectorInstances();
+      this._syncHaPickers();
+      this._warmHaSelectorsIfNeeded();
     }
   }
 
   get hass() {
     return this._hass;
+  }
+
+  _isVisibleAdminUser() {
+    return Boolean(this._hass?.user?.is_admin === true);
+  }
+
+  _isCurrentUserAdmin() {
+    if (!this._hass || !this._hass.user) return true;
+    return Boolean(this._hass.user.is_admin === true);
+  }
+
+  _isRestrictedNonAdmin() {
+    return Boolean(this._config?.admin_lock !== false) && !this._isCurrentUserAdmin();
+  }
+
+  _syncAdminLockVisibility() {
+    if (!this._rendered || !this.shadowRoot) return;
+    const isVisibleAdmin = this._isVisibleAdminUser();
+    const restricted = this._isRestrictedNonAdmin();
+
+    const adminRow = this.shadowRoot.querySelector('[data-role="admin-lock-row"]');
+    const adminInput = this.shadowRoot.querySelector('[data-role="admin-lock"]');
+    if (adminRow) {
+      adminRow.hidden = !isVisibleAdmin;
+    }
+    if (adminInput) {
+      adminInput.checked = Boolean(this._config?.admin_lock !== false);
+      adminInput.disabled = !isVisibleAdmin;
+    }
+
+    for (const section of this.shadowRoot.querySelectorAll(".section-card")) {
+      const hasUserScopedControl = Boolean(section.querySelector('[data-scope="user"]'));
+      section.hidden = restricted && !hasUserScopedControl;
+    }
+
+    const footer = this.shadowRoot.querySelector('[data-role="editor-footer"]');
+    if (footer) {
+      footer.hidden = restricted;
+    }
+
+    for (const ctrl of this.shadowRoot.querySelectorAll(
+      "input:not([data-role='admin-lock']), select, textarea, button"
+    )) {
+      if (ctrl.dataset?.scope === "user") continue;
+      if (restricted) {
+        ctrl.dataset.adminLockedDisabled = "true";
+        ctrl.disabled = true;
+      } else if (ctrl.dataset.adminLockedDisabled === "true") {
+        delete ctrl.dataset.adminLockedDisabled;
+        if (ctrl.dataset.role === "move-up" || ctrl.dataset.role === "move-down" || ctrl.dataset.role === "remove-entity") {
+          // Restore per-row positional disabled flags below
+          const cardEl = ctrl.closest("[data-entity-idx]");
+          const idx = Number(cardEl?.dataset?.entityIdx ?? 0);
+          const len = (this._config?.entities || []).length;
+          if (ctrl.dataset.role === "move-up") ctrl.disabled = idx === 0;
+          if (ctrl.dataset.role === "move-down") ctrl.disabled = idx >= len - 1;
+          if (ctrl.dataset.role === "remove-entity") ctrl.disabled = len <= 1;
+        } else {
+          ctrl.disabled = false;
+        }
+      }
+    }
   }
 
   setConfig(config) {
@@ -2977,14 +3388,50 @@ class PrismBaseEditor extends HTMLElement {
         :host {
           display: block;
           box-sizing: border-box;
+          min-width: 0;
           font-family: var(--ha-font-family-body, var(--paper-font-body1_-_font-family, Roboto, Noto, system-ui, -apple-system, sans-serif));
           color: var(--primary-text-color, #212121);
+        }
+        [hidden] {
+          display: none !important;
+        }
+        ha-icon {
+          --mdc-icon-size: 16px;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          flex-shrink: 0;
         }
         .editor-root {
           display: flex;
           flex-direction: column;
           gap: 14px;
           padding: 2px 0 6px;
+          min-width: 0;
+        }
+        .admin-lock-row {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 10px;
+          padding: 9px 12px;
+          border-radius: 10px;
+          border: 1px solid color-mix(in srgb, var(--primary-color, #03a9f4) 30%, var(--divider-color, rgba(0, 0, 0, 0.14)));
+          background: color-mix(in srgb, var(--primary-color, #03a9f4) 8%, var(--secondary-background-color, rgba(0, 0, 0, 0.025)));
+        }
+        .admin-lock-label {
+          display: inline-flex;
+          align-items: center;
+          gap: 8px;
+          font-size: 12.5px;
+          font-weight: 600;
+          color: var(--primary-text-color, #212121);
+          cursor: pointer;
+          min-width: 0;
+        }
+        .admin-lock-label ha-icon {
+          --mdc-icon-size: 17px;
+          color: var(--primary-color, #03a9f4);
         }
         .section-card {
           border: 1px solid var(--ha-card-border-color, var(--divider-color, rgba(0, 0, 0, 0.12)));
@@ -2994,6 +3441,7 @@ class PrismBaseEditor extends HTMLElement {
           display: flex;
           flex-direction: column;
           gap: 11px;
+          min-width: 0;
         }
         .section-title {
           font-size: 11.5px;
@@ -3153,7 +3601,7 @@ class PrismBaseEditor extends HTMLElement {
           width: 100%;
         }
         .prism-combo-input-wrap input[type="text"] {
-          padding-inline-end: 50px;
+          padding-inline-end: 52px;
         }
         .prism-combo-actions {
           position: absolute;
@@ -3169,23 +3617,27 @@ class PrismBaseEditor extends HTMLElement {
           border: none;
           background: transparent;
           color: var(--secondary-text-color, #727272);
-          width: 22px;
-          height: 22px;
-          border-radius: 5px;
+          width: 24px;
+          height: 24px;
+          border-radius: 6px;
           padding: 0;
           display: inline-flex;
           align-items: center;
           justify-content: center;
-          font-size: 13px;
           line-height: 1;
           cursor: pointer;
+        }
+        .prism-combo-btn ha-icon {
+          --mdc-icon-size: 15px;
+        }
+        .prism-combo-btn svg {
+          width: 15px;
+          height: 15px;
+          fill: currentColor;
         }
         .prism-combo-btn:hover {
           background: var(--secondary-background-color, rgba(0, 0, 0, 0.06));
           color: var(--primary-text-color, #212121);
-        }
-        .prism-combo-btn[hidden] {
-          display: none;
         }
         .prism-combo-menu {
           display: none;
@@ -3236,6 +3688,9 @@ class PrismBaseEditor extends HTMLElement {
           display: inline-flex;
           align-items: center;
           justify-content: center;
+        }
+        .prism-combo-opt-icon ha-icon {
+          --mdc-icon-size: 18px;
         }
         .prism-combo-opt-icon svg {
           width: 18px;
@@ -3299,14 +3754,32 @@ class PrismBaseEditor extends HTMLElement {
           display: flex;
           align-items: center;
           justify-content: space-between;
-          gap: 6px;
-          padding: 8px 10px;
-          cursor: pointer;
-          user-select: none;
+          gap: 4px;
+          padding: 4px 6px 4px 4px;
           border-radius: 8px;
         }
-        .entity-summary:hover {
-          background: var(--secondary-background-color, rgba(0, 0, 0, 0.03));
+        .entity-summary-toggle {
+          appearance: none;
+          border: none;
+          background: transparent;
+          color: var(--primary-text-color, #212121);
+          display: flex;
+          align-items: center;
+          gap: 6px;
+          padding: 5px 6px;
+          border-radius: 6px;
+          flex: 1;
+          min-width: 0;
+          text-align: start;
+          cursor: pointer;
+          font-family: inherit;
+        }
+        .entity-summary-toggle:hover {
+          background: var(--secondary-background-color, rgba(0, 0, 0, 0.04));
+        }
+        .entity-chevron {
+          --mdc-icon-size: 16px;
+          color: var(--secondary-text-color, #727272);
         }
         .entity-summary-title {
           font-size: 12.5px;
@@ -3320,30 +3793,38 @@ class PrismBaseEditor extends HTMLElement {
         .entity-actions {
           display: inline-flex;
           align-items: center;
-          gap: 4px;
+          gap: 2px;
+          flex-shrink: 0;
         }
         .mini-btn {
           appearance: none;
-          border: 1px solid var(--divider-color, rgba(0, 0, 0, 0.18));
+          border: none;
           background: transparent;
           color: var(--secondary-text-color, #727272);
           border-radius: 6px;
-          padding: 2px 6px;
-          font-size: 11px;
-          line-height: 1.3;
+          width: 28px;
+          height: 28px;
+          padding: 0;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
           cursor: pointer;
+          transition: background-color 0.16s ease, color 0.16s ease;
+        }
+        .mini-btn ha-icon {
+          --mdc-icon-size: 16px;
         }
         .mini-btn:hover:not(:disabled) {
           color: var(--primary-text-color, #212121);
-          border-color: var(--primary-color, #03a9f4);
+          background: color-mix(in srgb, var(--primary-text-color, #212121) 8%, transparent);
         }
         .mini-btn:disabled {
-          opacity: 0.35;
+          opacity: 0.34;
           cursor: default;
         }
         .mini-btn.danger:hover:not(:disabled) {
           color: var(--error-color, #db4437);
-          border-color: var(--error-color, #db4437);
+          background: color-mix(in srgb, var(--error-color, #db4437) 12%, transparent);
         }
         .entity-details {
           display: none;
@@ -3367,7 +3848,10 @@ class PrismBaseEditor extends HTMLElement {
           font-size: 12px;
           font-weight: 600;
           cursor: pointer;
-          text-align: center;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          gap: 6px;
         }
         .add-btn:hover {
           background: color-mix(in srgb, var(--primary-color, #03a9f4) 15%, transparent);
@@ -3390,6 +3874,9 @@ class PrismBaseEditor extends HTMLElement {
           font-size: 12px;
           font-weight: 600;
           cursor: pointer;
+          display: inline-flex;
+          align-items: center;
+          gap: 6px;
         }
         .reset-btn:hover {
           background: color-mix(in srgb, var(--error-color, #db4437) 18%, transparent);
@@ -3397,8 +3884,23 @@ class PrismBaseEditor extends HTMLElement {
       </style>
 
       <div class="editor-root">
+        <div class="admin-lock-row" data-role="admin-lock-row" hidden>
+          <label class="admin-lock-label" for="ctrl-admin_lock">
+            <ha-icon icon="mdi:shield-lock-outline" aria-hidden="true"></ha-icon>
+            <span>Admin Lock</span>
+          </label>
+          <input
+            id="ctrl-admin_lock"
+            type="checkbox"
+            data-key="admin_lock"
+            data-role="admin-lock"
+            data-haptic="light"
+            aria-label="Admin Lock"
+          />
+        </div>
+
         <section class="section-card">
-          <div class="section-title">${spec.sectionTitle}</div>
+          <div class="section-title">${escapeHtml(spec.sectionTitle)}</div>
           ${renderControlSectionBodyHTML(spec.controls)}
         </section>
 
@@ -3408,18 +3910,42 @@ class PrismBaseEditor extends HTMLElement {
             <span class="value-badge" data-role="entity-count"></span>
           </div>
           <div class="entities-list" data-role="entities-list"></div>
-          <button type="button" class="add-btn" data-role="add-entity" data-haptic="light">${spec.addEntityLabel}</button>
+          <button
+            type="button"
+            class="add-btn"
+            data-role="add-entity"
+            data-haptic="light"
+            title="${escapeHtml(spec.addEntityLabel)}"
+          >
+            <ha-icon icon="mdi:plus" aria-hidden="true"></ha-icon>
+            <span>${escapeHtml(spec.addEntityLabel)}</span>
+          </button>
         </section>
 
-        <div class="editor-footer">
-          <button type="button" class="reset-btn" data-role="reset-defaults" data-haptic="heavy">
-            Reset to Defaults
+        <div class="editor-footer" data-role="editor-footer">
+          <button
+            type="button"
+            class="reset-btn"
+            data-role="reset-defaults"
+            data-haptic="heavy"
+            title="Reset card settings to defaults"
+          >
+            <ha-icon icon="mdi:restore" aria-hidden="true"></ha-icon>
+            <span>Reset to Defaults</span>
           </button>
         </div>
       </div>
     `;
 
     this._initHaptics();
+
+    const adminLockEl = this.shadowRoot.querySelector('[data-role="admin-lock"]');
+    if (adminLockEl) {
+      adminLockEl.addEventListener("change", () => {
+        this._updateField("admin_lock", adminLockEl.checked);
+      });
+    }
+
     this._wireTopLevelControls();
     this.shadowRoot.querySelector('[data-role="add-entity"]').addEventListener("click", () => {
       this._addEntityItem();
@@ -3429,13 +3955,8 @@ class PrismBaseEditor extends HTMLElement {
     });
 
     this._rendered = true;
-    if (this._hass) {
-      ensureHaSelectorsLoaded().then(() => {
-        if (this._rendered) {
-          this._upgradeHaPickerSlots();
-        }
-      });
-    }
+    this._syncAdminLockVisibility();
+    this._warmHaSelectorsIfNeeded();
   }
 
   _wireTopLevelControls() {
@@ -3475,7 +3996,9 @@ class PrismBaseEditor extends HTMLElement {
         });
       } else if (def.type === "number") {
         el.addEventListener("input", () => {
-          const parsed = Number(el.value);
+          const raw = String(el.value ?? "").trim();
+          if (raw === "" || raw === "-" || raw === "." || raw === "-.") return;
+          const parsed = Number(raw);
           if (Number.isFinite(parsed)) {
             this._updateField(def.key, parsed);
           }
@@ -3513,7 +4036,104 @@ class PrismBaseEditor extends HTMLElement {
     if (HaSelectorCtor?.isForgeSandboxShim || HaEntityPickerCtor?.isForgeSandboxShim) {
       return true;
     }
-    return this._hasHaContextProvider();
+    return typeof this._hass?.localize === "function" && this._hasHaContextProvider();
+  }
+
+  _computePickerDomainSig(kind) {
+    const lang = this._hass?.locale?.language || this._hass?.language || "en";
+    if (kind === "icon") {
+      return `icon:${this._hass ? 1 : 0}:${lang}`;
+    }
+    const states = this._hass?.states;
+    if (!states) return `entity:empty:${lang}`;
+    const parts = [];
+    for (const entId of Object.keys(states).sort()) {
+      const dotIdx = entId.indexOf(".");
+      if (dotIdx <= 0) continue;
+      const domain = entId.slice(0, dotIdx);
+      if (!PICKER_TELEMETRY_DOMAINS.has(domain)) continue;
+      const st = states[entId];
+      if (!st) continue;
+      const attrs = st.attributes || {};
+      parts.push(
+        `${entId}\u001f${st.state ?? ""}\u001f${attrs.friendly_name ?? ""}\u001f${attrs.icon ?? ""}`
+      );
+    }
+    return `entity:${lang}:${parts.join("\u001e")}`;
+  }
+
+  _isPickerSlotBusy(slotEl) {
+    if (!slotEl) return false;
+    if (slotEl._forgePointerBusy) return true;
+    try {
+      if (typeof slotEl.matches === "function" && slotEl.matches(":focus-within")) {
+        return true;
+      }
+    } catch (_) {
+      // Ignore selector engine edge cases
+    }
+    const active = this.shadowRoot?.activeElement;
+    const pickerEl = slotEl.querySelector("[data-ha-picker]");
+    if (pickerEl) {
+      if (active === pickerEl || pickerEl.shadowRoot?.activeElement) {
+        return true;
+      }
+      if (
+        pickerEl.shadowRoot?.querySelector(
+          "ha-menu[open], mwc-menu[open], ha-md-menu[open], [popover]:popover-open"
+        )
+      ) {
+        return true;
+      }
+    }
+    if (slotEl.querySelector('.prism-combo-menu[data-open="true"]')) {
+      return true;
+    }
+    return false;
+  }
+
+  _bindPickerInteractionGuard(slotEl) {
+    if (!slotEl || slotEl._forgeGuardBound) return;
+    slotEl._forgeGuardBound = true;
+
+    const markPointerBusy = () => {
+      slotEl._forgePointerBusy = true;
+      if (slotEl._forgeFlushTimer) {
+        clearTimeout(slotEl._forgeFlushTimer);
+      }
+      slotEl._forgeFlushTimer = setTimeout(() => {
+        slotEl._forgePointerBusy = false;
+        slotEl._forgeFlushTimer = null;
+        if (
+          this.isConnected &&
+          this._rendered &&
+          slotEl.dataset.pendingHassSync === "true" &&
+          !this._isPickerSlotBusy(slotEl)
+        ) {
+          this._syncHaPickers();
+        }
+      }, 260);
+    };
+
+    slotEl.addEventListener("pointerdown", markPointerBusy, { passive: true });
+    slotEl.addEventListener("touchstart", markPointerBusy, { passive: true });
+    slotEl.addEventListener("focusout", () => {
+      if (slotEl._forgeFlushTimer) {
+        clearTimeout(slotEl._forgeFlushTimer);
+      }
+      slotEl._forgeFlushTimer = setTimeout(() => {
+        slotEl._forgePointerBusy = false;
+        slotEl._forgeFlushTimer = null;
+        if (
+          this.isConnected &&
+          this._rendered &&
+          slotEl.dataset.pendingHassSync === "true" &&
+          !this._isPickerSlotBusy(slotEl)
+        ) {
+          this._syncHaPickers();
+        }
+      }, 90);
+    });
   }
 
   _getFallbackPickerCandidates(kind, rawQuery, isFiltering) {
@@ -3550,7 +4170,7 @@ class PrismBaseEditor extends HTMLElement {
       if (!entId || !st) continue;
       const domain = entId.includes(".") ? entId.split(".")[0] : "";
       const attrs = st.attributes || {};
-      const friendly = attrs.friendly_name || PrismCore.humanizeEntityId(entId);
+      const friendly = formatHaEntityName(this._hass, st, "") || PrismCore.humanizeEntityId(entId);
       const unit = attrs.unit_of_measurement || attrs.temperature_unit || "";
       const icon = attrs.icon || PrismCore.inferDefaultIcon(attrs.device_class, domain, unit);
 
@@ -3593,19 +4213,25 @@ class PrismBaseEditor extends HTMLElement {
   }
 
   _mountFallbackCombobox(slotEl, kind, idx, initialValue) {
-    const esc = (s) =>
-      String(s ?? "")
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;");
-
-    const iconSvgFor = (iconName) => {
-      const path = MDI_ICON_PATHS[iconName] || MDI_ICON_PATHS["mdi:gauge"];
-      return `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg>`;
+    const iconMarkupFor = (iconName) => {
+      const clean = /^mdi:[a-z0-9-]+$/i.test(String(iconName || "").trim())
+        ? String(iconName).trim()
+        : "mdi:gauge";
+      if (typeof customElements !== "undefined" && Boolean(customElements.get("ha-icon"))) {
+        return `<ha-icon icon="${escapeHtml(clean)}" aria-hidden="true"></ha-icon>`;
+      }
+      const path = PrismCore.resolveMdiPath(clean);
+      return `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${escapeHtml(path)}"/></svg>`;
     };
 
     const listId = `prism-combo-list-${kind}-${idx}`;
+    const labelId = kind === "entity" ? `ent-entity-lbl-${idx}` : `ent-icon-lbl-${idx}`;
+    const clearTitle = kind === "entity" ? `Clear entity ${idx + 1}` : `Clear icon ${idx + 1}`;
+    const toggleTitle =
+      kind === "entity"
+        ? `Toggle entity ${idx + 1} suggestions`
+        : `Toggle icon ${idx + 1} suggestions`;
+
     const wrap = document.createElement("div");
     wrap.className = "prism-combo";
     wrap.dataset.fallbackPicker = kind;
@@ -3619,13 +4245,30 @@ class PrismBaseEditor extends HTMLElement {
           aria-autocomplete="list"
           aria-expanded="false"
           aria-controls="${listId}"
+          aria-labelledby="${labelId}"
           aria-label="${kind === "entity" ? `Entity ${idx + 1}` : `Icon ${idx + 1}`}"
           data-entity-field="${kind}"
           placeholder="${kind === "entity" ? "Search or select entity..." : "Search icon (e.g. mdi:gauge)..."}"
         />
         <div class="prism-combo-actions">
-          <button type="button" class="prism-combo-btn" data-role="combo-clear" data-haptic="light" aria-label="Clear ${kind}" tabindex="-1">&times;</button>
-          <button type="button" class="prism-combo-btn" data-role="combo-toggle" data-haptic="light" aria-label="Toggle ${kind} suggestions" tabindex="-1">&#9662;</button>
+          <button
+            type="button"
+            class="prism-combo-btn"
+            data-role="combo-clear"
+            data-haptic="light"
+            title="${escapeHtml(clearTitle)}"
+            aria-label="${escapeHtml(clearTitle)}"
+            tabindex="-1"
+          >${iconMarkupFor("mdi:close")}</button>
+          <button
+            type="button"
+            class="prism-combo-btn"
+            data-role="combo-toggle"
+            data-haptic="light"
+            title="${escapeHtml(toggleTitle)}"
+            aria-label="${escapeHtml(toggleTitle)}"
+            tabindex="-1"
+          >${iconMarkupFor("mdi:chevron-down")}</button>
         </div>
       </div>
       <div class="prism-combo-menu" id="${listId}" role="listbox" data-open="false"></div>
@@ -3669,7 +4312,7 @@ class PrismBaseEditor extends HTMLElement {
           kind === "entity" && Object.keys(this._hass?.states || {}).length === 0
             ? "No Home Assistant entities available — enter an entity ID manually."
             : `No matching ${kind === "entity" ? "entities" : "icons"} — press Enter to use custom ID.`;
-        menu.innerHTML = `<div class="prism-combo-empty">${esc(emptyHint)}</div>`;
+        menu.innerHTML = `<div class="prism-combo-empty">${escapeHtml(emptyHint)}</div>`;
         return;
       }
 
@@ -3680,19 +4323,19 @@ class PrismBaseEditor extends HTMLElement {
               class="prism-combo-option"
               role="option"
               data-opt-idx="${oIdx}"
-              data-option-value="${esc(opt.value)}"
+              data-option-value="${escapeHtml(opt.value)}"
               data-active="${oIdx === activeIdx}"
               data-selected="${opt.value === committedValue}"
               aria-selected="${opt.value === committedValue}"
             >
               <div class="prism-combo-opt-left">
-                <span class="prism-combo-opt-icon">${iconSvgFor(opt.icon)}</span>
+                <span class="prism-combo-opt-icon">${iconMarkupFor(opt.icon)}</span>
                 <div class="prism-combo-opt-text">
-                  <span class="prism-combo-opt-title">${esc(opt.title)}</span>
-                  <span class="prism-combo-opt-sub">${esc(opt.subtitle)}</span>
+                  <span class="prism-combo-opt-title">${escapeHtml(opt.title)}</span>
+                  <span class="prism-combo-opt-sub">${escapeHtml(opt.subtitle)}</span>
                 </div>
               </div>
-              ${opt.badge ? `<span class="prism-combo-opt-badge">${esc(opt.badge)}</span>` : ""}
+              ${opt.badge ? `<span class="prism-combo-opt-badge">${escapeHtml(opt.badge)}</span>` : ""}
             </div>
           `
         )
@@ -3837,14 +4480,14 @@ class PrismBaseEditor extends HTMLElement {
       }
     });
 
-    slotEl._syncFallbackPicker = (desiredVal) => {
+    slotEl._syncFallbackPicker = (desiredVal, domainChanged = false) => {
       const nextStr = String(desiredVal || "");
       committedValue = nextStr;
       if (this.shadowRoot?.activeElement !== input) {
         input.value = nextStr;
         clearBtn.hidden = !nextStr;
       }
-      if (isOpen) {
+      if (isOpen && domainChanged) {
         renderMenu();
       }
     };
@@ -3854,25 +4497,29 @@ class PrismBaseEditor extends HTMLElement {
 
   _mountPickerIntoSlot(slotEl, kind, idx, initialValue) {
     if (!slotEl) return;
+    this._bindPickerInteractionGuard(slotEl);
     const useNative = this._canUseNativeHaSelectors();
     const desiredMode = useNative ? "native" : "fallback";
     if (slotEl.dataset.mountedMode === desiredMode) {
       return;
     }
+    if (slotEl.dataset.mountedMode && this._isPickerSlotBusy(slotEl)) {
+      slotEl.dataset.pendingHassSync = "true";
+      return;
+    }
 
     slotEl.innerHTML = "";
     delete slotEl._syncFallbackPicker;
+    delete slotEl.dataset.pendingHassSync;
     slotEl.dataset.mountedMode = desiredMode;
+    slotEl.dataset.domainSig = this._computePickerDomainSig(kind);
 
     if (useNative && customElements.get("ha-selector")) {
       const sel = document.createElement("ha-selector");
       sel.dataset.haPicker = kind;
       sel.hass = this._hass;
       sel.label = "";
-      sel.selector =
-        kind === "entity"
-          ? { entity: {} }
-          : { icon: { placeholder: "mdi:gauge" } };
+      sel.selector = getMemoizedPrismHaSelector(kind);
       sel.value = initialValue || "";
       sel.addEventListener("value-changed", (ev) => {
         ev.stopPropagation();
@@ -3880,8 +4527,8 @@ class PrismBaseEditor extends HTMLElement {
         const curCfgVal = String(this._config?.entities?.[idx]?.[kind] || "");
         if (nextVal !== curCfgVal) {
           this._haptic("selection");
+          this._updateEntityField(idx, kind, nextVal);
         }
-        this._updateEntityField(idx, kind, nextVal);
       });
       slotEl.appendChild(sel);
       return;
@@ -3903,8 +4550,8 @@ class PrismBaseEditor extends HTMLElement {
         const curCfgVal = String(this._config?.entities?.[idx]?.[kind] || "");
         if (nextVal !== curCfgVal) {
           this._haptic("selection");
+          this._updateEntityField(idx, kind, nextVal);
         }
-        this._updateEntityField(idx, kind, nextVal);
       });
       slotEl.appendChild(picker);
       return;
@@ -3913,53 +4560,71 @@ class PrismBaseEditor extends HTMLElement {
     this._mountFallbackCombobox(slotEl, kind, idx, initialValue);
   }
 
-  _upgradeHaPickerSlots() {
-    if (!this._rendered || !this._canUseNativeHaSelectors()) return;
+  _syncHaPickers() {
+    if (!this._rendered || !this.shadowRoot) return;
     const entities = this._config.entities || [];
     const listEl = this.shadowRoot.querySelector('[data-role="entities-list"]');
     if (!listEl) return;
 
-    entities.forEach((item, idx) => {
-      const cardEl = listEl.querySelector(`[data-entity-idx="${idx}"]`);
-      if (!cardEl) return;
-      const entitySlot = cardEl.querySelector('[data-picker-slot="entity"]');
-      const iconSlot = cardEl.querySelector('[data-picker-slot="icon"]');
-      this._mountPickerIntoSlot(entitySlot, "entity", idx, item.entity);
-      this._mountPickerIntoSlot(iconSlot, "icon", idx, item.icon);
-    });
-  }
-
-  _syncHaSelectorInstances() {
-    if (!this._rendered) return;
-    const entities = this._config.entities || [];
-    const listEl = this.shadowRoot.querySelector('[data-role="entities-list"]');
-    if (!listEl) return;
+    const entitySig = this._computePickerDomainSig("entity");
+    const iconSig = this._computePickerDomainSig("icon");
 
     entities.forEach((item, idx) => {
       const cardEl = listEl.querySelector(`[data-entity-idx="${idx}"]`);
       if (!cardEl) return;
       for (const kind of ["entity", "icon"]) {
+        const slotEl = cardEl.querySelector(`[data-picker-slot="${kind}"]`);
+        if (!slotEl) continue;
         const desiredVal = item[kind] || "";
-        const pickerEl = cardEl.querySelector(`[data-ha-picker="${kind}"]`);
+        const nextSig = kind === "entity" ? entitySig : iconSig;
+
+        this._mountPickerIntoSlot(slotEl, kind, idx, desiredVal);
+
+        const pickerEl = slotEl.querySelector(`[data-ha-picker="${kind}"]`);
+        const busy = this._isPickerSlotBusy(slotEl);
+        const sigChanged = slotEl.dataset.domainSig !== nextSig;
+
         if (pickerEl) {
-          if (this._hass && pickerEl.hass !== this._hass) {
-            pickerEl.hass = this._hass;
-          }
-          if ((pickerEl.value || "") !== desiredVal) {
+          if (!busy && (pickerEl.value || "") !== desiredVal) {
             pickerEl.value = desiredVal;
           }
-        }
-        const slotEl = cardEl.querySelector(`[data-picker-slot="${kind}"]`);
-        if (slotEl && typeof slotEl._syncFallbackPicker === "function") {
-          slotEl._syncFallbackPicker(desiredVal);
+          if (this._hass && (sigChanged || slotEl.dataset.pendingHassSync === "true")) {
+            if (busy) {
+              slotEl.dataset.pendingHassSync = "true";
+            } else {
+              slotEl.dataset.domainSig = nextSig;
+              delete slotEl.dataset.pendingHassSync;
+              if (pickerEl.hass !== this._hass) {
+                pickerEl.hass = this._hass;
+              }
+            }
+          }
+        } else if (typeof slotEl._syncFallbackPicker === "function") {
+          if (sigChanged && busy) {
+            slotEl.dataset.pendingHassSync = "true";
+          } else {
+            slotEl.dataset.domainSig = nextSig;
+            delete slotEl.dataset.pendingHassSync;
+            slotEl._syncFallbackPicker(desiredVal, sigChanged);
+          }
         }
       }
     });
   }
 
+  _upgradeHaPickerSlots() {
+    this._syncHaPickers();
+  }
+
+  _syncHaSelectorInstances() {
+    this._syncHaPickers();
+  }
+
   _syncControlsFromConfig() {
     if (!this._rendered) return;
     const cfg = this._config;
+
+    this._syncAdminLockVisibility();
 
     for (const def of this._flatControls) {
       const ctrl = this.shadowRoot.querySelector(`[data-key="${def.key}"]`);
@@ -3982,10 +4647,24 @@ class PrismBaseEditor extends HTMLElement {
     }
 
     const isHoriz = cfg.orientation !== "vertical";
-    this._setRowHidden("label_layout", !isHoriz);
-    this._setRowHidden("bar_height", !isHoriz);
-    this._setRowHidden("track_height", !isHoriz);
-    this._setRowHidden("column_height", isHoriz);
+    if (this.constructor.cardTag === SUITE_TAG) {
+      const suiteMode = cfg.chart_type || "suite";
+      const suiteUsesOrientation =
+        suiteMode === "bar" || suiteMode === "stack" || suiteMode === "bullet";
+      this._setRowHidden("suite_bar_layout", !suiteUsesOrientation);
+      this._setRowHidden("orientation", !suiteUsesOrientation);
+      this._setRowHidden("label_layout", suiteMode !== "bar" || !isHoriz);
+      this._setRowHidden("bar_height", suiteMode !== "bar" || !isHoriz);
+      this._setRowHidden(
+        "column_height",
+        (suiteMode !== "bar" && suiteMode !== "bullet") || isHoriz
+      );
+    } else {
+      this._setRowHidden("label_layout", !isHoriz);
+      this._setRowHidden("bar_height", !isHoriz);
+      this._setRowHidden("track_height", !isHoriz);
+      this._setRowHidden("column_height", isHoriz);
+    }
     this._setRowHidden("card_height", cfg.height_mode !== "fixed");
     this._setRowHidden("shared_auto_range", cfg.scaling_mode !== "shared");
     this._setRowHidden(
@@ -4027,23 +4706,28 @@ class PrismBaseEditor extends HTMLElement {
     entities.forEach((item, idx) => {
       const cardEl = listEl.querySelector(`[data-entity-idx="${idx}"]`);
       if (!cardEl) return;
-      cardEl.dataset.expanded = String(this._expandedEntityIdx === idx);
+      const isExpanded = this._expandedEntityIdx === idx;
+      cardEl.dataset.expanded = String(isExpanded);
+
+      const toggleBtn = cardEl.querySelector('[data-role="toggle-entity"]');
+      if (toggleBtn) {
+        toggleBtn.setAttribute("aria-expanded", String(isExpanded));
+      }
+      const chevronEl = cardEl.querySelector('[data-role="entity-chevron"]');
+      if (chevronEl) {
+        chevronEl.setAttribute("icon", isExpanded ? "mdi:chevron-down" : "mdi:chevron-right");
+      }
 
       const titleEl = cardEl.querySelector('[data-role="entity-summary-label"]');
       if (titleEl) {
+        const stateObj = item.entity ? this._hass?.states?.[item.entity] : null;
         const label =
-          item.name ||
-          (item.entity && this._hass?.states?.[item.entity]?.attributes?.friendly_name) ||
+          formatHaEntityName(this._hass, stateObj, item.name) ||
           item.entity ||
           `Sensor ${idx + 1}`;
-        const sub = item.entity ? ` · ${item.entity}` : "";
+        const sub = item.entity && label !== item.entity ? ` · ${item.entity}` : "";
         titleEl.textContent = `${idx + 1}. ${label}${sub}`;
       }
-
-      const entitySlot = cardEl.querySelector('[data-picker-slot="entity"]');
-      const iconSlot = cardEl.querySelector('[data-picker-slot="icon"]');
-      this._mountPickerIntoSlot(entitySlot, "entity", idx, item.entity);
-      this._mountPickerIntoSlot(iconSlot, "icon", idx, item.icon);
 
       const unitSel = cardEl.querySelector('[data-entity-field="unit"]');
       if (unitSel) {
@@ -4055,8 +4739,10 @@ class PrismBaseEditor extends HTMLElement {
             customOpt.dataset.customUnit = "true";
             unitSel.appendChild(customOpt);
           }
-          customOpt.value = unitVal;
-          customOpt.textContent = `${unitVal} (Custom)`;
+          if (customOpt.value !== unitVal) {
+            customOpt.value = unitVal;
+            customOpt.textContent = `${unitVal} (Custom)`;
+          }
         }
         if (this.shadowRoot.activeElement !== unitSel) {
           unitSel.value = unitVal;
@@ -4098,6 +4784,9 @@ class PrismBaseEditor extends HTMLElement {
         if (input && this.shadowRoot.activeElement !== input) {
           const v = item[f];
           input.value = v === null || v === undefined ? "" : String(v);
+          if (f === "warning_threshold" || f === "critical_threshold") {
+            input.dataset.lastStepVal = String(v ?? "");
+          }
         }
       }
 
@@ -4138,30 +4827,76 @@ class PrismBaseEditor extends HTMLElement {
       }
     });
 
-    this._syncHaSelectorInstances();
+    this._syncHaPickers();
+    this._syncAdminLockVisibility();
   }
 
   _rebuildEntitiesListDOM(listEl, entities) {
     listEl.innerHTML = "";
     entities.forEach((item, idx) => {
+      const isExpanded = this._expandedEntityIdx === idx;
       const card = document.createElement("div");
       card.className = "entity-card";
       card.dataset.entityIdx = String(idx);
-      card.dataset.expanded = String(this._expandedEntityIdx === idx);
+      card.dataset.expanded = String(isExpanded);
 
       card.innerHTML = `
-        <div class="entity-summary" data-role="toggle-entity" data-haptic="light">
-          <span class="entity-summary-title" data-role="entity-summary-label"></span>
+        <div class="entity-summary">
+          <button
+            type="button"
+            class="entity-summary-toggle"
+            data-role="toggle-entity"
+            data-haptic="light"
+            aria-expanded="${isExpanded ? "true" : "false"}"
+            aria-controls="ent-details-${idx}"
+          >
+            <ha-icon
+              class="entity-chevron"
+              data-role="entity-chevron"
+              icon="${isExpanded ? "mdi:chevron-down" : "mdi:chevron-right"}"
+              aria-hidden="true"
+            ></ha-icon>
+            <span class="entity-summary-title" data-role="entity-summary-label"></span>
+          </button>
           <div class="entity-actions">
-            <button type="button" class="mini-btn" data-role="move-up" data-haptic="light" title="Move Up" ${idx === 0 ? "disabled" : ""}>&uarr;</button>
-            <button type="button" class="mini-btn" data-role="move-down" data-haptic="light" title="Move Down" ${idx === entities.length - 1 ? "disabled" : ""}>&darr;</button>
-            <button type="button" class="mini-btn danger" data-role="remove-entity" data-haptic="heavy" title="Remove" ${entities.length <= 1 ? "disabled" : ""}>&times;</button>
+            <button
+              type="button"
+              class="mini-btn"
+              data-role="move-up"
+              data-haptic="light"
+              title="Move entity ${idx + 1} up"
+              aria-label="Move entity ${idx + 1} up"
+              ${idx === 0 ? "disabled" : ""}
+            ><ha-icon icon="mdi:arrow-up" aria-hidden="true"></ha-icon></button>
+            <button
+              type="button"
+              class="mini-btn"
+              data-role="move-down"
+              data-haptic="light"
+              title="Move entity ${idx + 1} down"
+              aria-label="Move entity ${idx + 1} down"
+              ${idx === entities.length - 1 ? "disabled" : ""}
+            ><ha-icon icon="mdi:arrow-down" aria-hidden="true"></ha-icon></button>
+            <button
+              type="button"
+              class="mini-btn danger"
+              data-role="remove-entity"
+              data-haptic="heavy"
+              title="Remove entity ${idx + 1}"
+              aria-label="Remove entity ${idx + 1}"
+              ${entities.length <= 1 ? "disabled" : ""}
+            ><ha-icon icon="mdi:delete-outline" aria-hidden="true"></ha-icon></button>
           </div>
         </div>
-        <div class="entity-details">
+        <div class="entity-details" id="ent-details-${idx}">
           <div class="control-row">
-            <label class="control-header">Entity</label>
-            <div class="ha-picker-slot" data-picker-slot="entity"></div>
+            <label class="control-header" id="ent-entity-lbl-${idx}">Entity</label>
+            <div
+              class="ha-picker-slot"
+              data-picker-slot="entity"
+              data-picker-slot-for="entity-${idx}"
+              aria-labelledby="ent-entity-lbl-${idx}"
+            ></div>
           </div>
 
           <div class="grid-2">
@@ -4178,8 +4913,13 @@ class PrismBaseEditor extends HTMLElement {
           </div>
 
           <div class="control-row">
-            <label class="control-header">Icon</label>
-            <div class="ha-picker-slot" data-picker-slot="icon"></div>
+            <label class="control-header" id="ent-icon-lbl-${idx}">Icon</label>
+            <div
+              class="ha-picker-slot"
+              data-picker-slot="icon"
+              data-picker-slot-for="icon-${idx}"
+              aria-labelledby="ent-icon-lbl-${idx}"
+            ></div>
           </div>
 
           <div class="sub-divider">Range &amp; Markers</div>
@@ -4274,8 +5014,7 @@ class PrismBaseEditor extends HTMLElement {
         item.icon
       );
 
-      card.querySelector('[data-role="toggle-entity"]').addEventListener("click", (ev) => {
-        if (ev.target.closest("button")) return;
+      card.querySelector('[data-role="toggle-entity"]').addEventListener("click", () => {
         this._expandedEntityIdx = this._expandedEntityIdx === idx ? -1 : idx;
         this._syncEntitiesEditorList();
       });
@@ -4313,15 +5052,23 @@ class PrismBaseEditor extends HTMLElement {
           });
         } else if (requiredNumFields.has(fieldName)) {
           fieldEl.addEventListener("input", () => {
-            const parsed = Number(fieldEl.value);
+            const raw = String(fieldEl.value ?? "").trim();
+            if (raw === "" || raw === "-" || raw === "." || raw === "-.") return;
+            const parsed = Number(raw);
             if (!Number.isFinite(parsed)) return;
             const curItem = this._config.entities?.[idx];
-            const suffix = curItem?.threshold_unit === "value" ? "" : "%";
+            const isPct = curItem?.threshold_unit !== "value";
+            const effectiveVal = isPct ? clampNumber(parsed, 0, 100) : parsed;
+            const suffix = isPct ? "%" : "";
             const badge = card.querySelector(`[data-entity-badge="${fieldName}"]`);
             if (badge) {
-              badge.textContent = `${parsed}${suffix}`;
+              badge.textContent = `${effectiveVal}${suffix}`;
             }
-            this._updateEntityField(idx, fieldName, parsed);
+            if (isPct && String(effectiveVal) !== fieldEl.dataset.lastStepVal) {
+              fieldEl.dataset.lastStepVal = String(effectiveVal);
+              this._haptic("selection");
+            }
+            this._updateEntityField(idx, fieldName, effectiveVal);
           });
         } else if (optionalNumFields.has(fieldName)) {
           fieldEl.addEventListener("input", () => {
@@ -4339,6 +5086,12 @@ class PrismBaseEditor extends HTMLElement {
   }
 
   _updateField(key, value) {
+    if (key === "admin_lock") {
+      if (!this._isVisibleAdminUser()) return;
+    } else if (this._isRestrictedNonAdmin() && !USER_SPECIFIC_KEYS.has(key)) {
+      return;
+    }
+
     const nextConfig = normalizeConfig(
       {
         ...deepClone(this._config),
@@ -4352,6 +5105,7 @@ class PrismBaseEditor extends HTMLElement {
   }
 
   _updateEntityField(index, field, value) {
+    if (this._isRestrictedNonAdmin()) return;
     const nextEntities = deepClone(this._config.entities || []);
     if (!nextEntities[index]) return;
     const wasStarterDemoStub =
@@ -4390,6 +5144,7 @@ class PrismBaseEditor extends HTMLElement {
   }
 
   _addEntityItem() {
+    if (this._isRestrictedNonAdmin()) return;
     const nextEntities = deepClone(this._config.entities || []);
     if (nextEntities.length >= 24) return;
     const newIndex = nextEntities.length;
@@ -4401,6 +5156,7 @@ class PrismBaseEditor extends HTMLElement {
   }
 
   _moveEntityItem(index, delta) {
+    if (this._isRestrictedNonAdmin()) return;
     const nextEntities = deepClone(this._config.entities || []);
     const targetIdx = index + delta;
     if (targetIdx < 0 || targetIdx >= nextEntities.length) return;
@@ -4411,6 +5167,7 @@ class PrismBaseEditor extends HTMLElement {
   }
 
   _removeEntityItem(index) {
+    if (this._isRestrictedNonAdmin()) return;
     const nextEntities = deepClone(this._config.entities || []);
     if (nextEntities.length <= 1) return;
     nextEntities.splice(index, 1);
@@ -4421,6 +5178,7 @@ class PrismBaseEditor extends HTMLElement {
   }
 
   _resetToDefaults() {
+    if (this._isRestrictedNonAdmin()) return;
     const prefix = this.constructor.cardTag.replace(/-/g, "_");
     const preservedCardId = this._config?.card_id || generateUniqueCardId(prefix);
     const resetConfig = normalizeConfig(
@@ -4641,6 +5399,7 @@ function buildCardPickerArtHTML(cardTag) {
 const PRISM_SUITE_STYLES = `
   :host {
     display: block;
+    min-width: 0;
     --prism-primary: var(--primary-color, #03a9f4);
     --prism-on-primary: var(--text-primary-color, #ffffff);
     --prism-bg: var(--ha-card-background, var(--card-background-color, #ffffff));
@@ -4657,6 +5416,10 @@ const PRISM_SUITE_STYLES = `
     --prism-bullet-h: 32px;
     font-family: var(--ha-font-family-body, var(--paper-font-body1_-_font-family, Roboto, Noto, system-ui, -apple-system, sans-serif));
   }
+  :host([hidden]),
+  [hidden] {
+    display: none !important;
+  }
   :host([data-fullscreen="true"]) {
     display: block;
     width: 100%;
@@ -4665,6 +5428,7 @@ const PRISM_SUITE_STYLES = `
   ha-card {
     position: relative;
     overflow: hidden;
+    min-width: 0;
     border-radius: var(--ha-card-border-radius, 12px);
     background: var(--prism-bg);
     color: var(--prism-text);
@@ -4685,6 +5449,7 @@ const PRISM_SUITE_STYLES = `
   .viewport {
     position: relative;
     width: 100%;
+    min-width: 0;
     box-sizing: border-box;
     padding: 16px;
     display: flex;
@@ -4911,10 +5676,10 @@ const PRISM_SUITE_STYLES = `
     align-items: center;
     justify-content: space-between;
     gap: 12px;
-    padding-right: 40px;
+    padding-inline-end: 40px;
   }
-  :host(:not([data-is-admin="true"])) .card-header {
-    padding-right: 0;
+  :host([data-gear-hidden="true"]) .card-header {
+    padding-inline-end: 0;
   }
   .card-header[data-hidden="true"] {
     display: none;
@@ -5614,7 +6379,7 @@ const PRISM_SUITE_STYLES = `
     flex-direction: column;
     gap: 7px;
     flex: 1;
-    min-width: 185px;
+    min-width: min(185px, 100%);
     width: 100%;
   }
   .radial-legend-row {
@@ -5720,7 +6485,7 @@ const PRISM_SUITE_STYLES = `
     border-top: 3.5px solid var(--bar-color);
   }
   .stat-tile[data-accent="left"] {
-    border-left: 4px solid var(--bar-color);
+    border-inline-start: 4px solid var(--bar-color);
   }
   :host([data-bar-style="3d"]) .stat-tile {
     background:
@@ -5857,9 +6622,10 @@ const PRISM_SUITE_STYLES = `
     background: var(--seg-color);
     transition: width 0.34s ease, height 0.34s ease, opacity 0.18s ease;
     box-sizing: border-box;
+    outline: none;
   }
   .stack-track-horiz .stack-seg + .stack-seg {
-    border-left: 1.5px solid color-mix(in srgb, var(--prism-bg) 70%, transparent);
+    border-inline-start: 1.5px solid color-mix(in srgb, var(--prism-bg) 70%, transparent);
   }
   .stack-track-vert .stack-seg + .stack-seg {
     border-bottom: 1.5px solid color-mix(in srgb, var(--prism-bg) 70%, transparent);
@@ -5889,6 +6655,11 @@ const PRISM_SUITE_STYLES = `
   }
   .stack-seg[data-clickable="true"]:hover {
     filter: brightness(1.08);
+  }
+  .stack-seg[data-clickable="true"]:focus-visible {
+    outline: 2px solid var(--prism-primary);
+    outline-offset: -2px;
+    z-index: 2;
   }
   .stack-legend {
     display: grid;
@@ -6094,6 +6865,21 @@ const PRISM_SUITE_STYLES = `
     gap: 6px;
     min-width: 0;
   }
+  .suite-panel-title-wrap {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    min-width: 0;
+    color: var(--prism-muted);
+  }
+  .suite-panel-title-wrap .prism-icon {
+    width: 14px;
+    height: 14px;
+    color: var(--prism-primary);
+  }
+  .suite-panel-title-wrap .prism-icon ha-icon {
+    --mdc-icon-size: 14px;
+  }
   .suite-panel-name {
     font-size: 11px;
     font-weight: 700;
@@ -6101,6 +6887,9 @@ const PRISM_SUITE_STYLES = `
     text-transform: uppercase;
     color: var(--prism-muted);
     white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-width: 0;
   }
   .suite-panel-tag {
     font-size: 9.5px;
@@ -6134,13 +6923,14 @@ const PRISM_SUITE_STYLES = `
     color: currentColor;
     display: inline-flex;
   }
-  :host(:not([data-is-admin="true"])) .settings-gear-btn {
+  :host([data-gear-hidden="true"]) .settings-gear-btn,
+  .settings-gear-btn[hidden] {
     display: none !important;
   }
   .settings-gear-btn {
     position: absolute;
     top: 12px;
-    right: 12px;
+    inset-inline-end: 12px;
     z-index: 6;
     width: 34px;
     height: 34px;
@@ -6155,6 +6945,7 @@ const PRISM_SUITE_STYLES = `
     color: var(--prism-muted);
     cursor: pointer;
     opacity: 0.52;
+    outline: none;
     transition: opacity 0.2s ease, transform 0.2s ease, background-color 0.2s ease, color 0.2s ease;
   }
   ha-card:hover .settings-gear-btn,
@@ -6164,8 +6955,18 @@ const PRISM_SUITE_STYLES = `
     color: var(--prism-text);
     background: var(--prism-surface);
   }
+  .settings-gear-btn:focus-visible,
+  .drawer-close-btn:focus-visible {
+    outline: 2px solid var(--prism-primary);
+    outline-offset: 2px;
+  }
   .settings-gear-btn:hover {
     transform: rotate(24deg);
+  }
+  .settings-gear-btn ha-icon {
+    --mdc-icon-size: 18px;
+    color: currentColor;
+    display: inline-flex;
   }
   .settings-gear-btn svg {
     width: 17px;
@@ -6188,7 +6989,7 @@ const PRISM_SUITE_STYLES = `
   .settings-drawer {
     position: absolute;
     top: 0;
-    right: 0;
+    inset-inline-end: -380px;
     bottom: 0;
     z-index: 11;
     width: min(360px, 92%);
@@ -6198,26 +6999,27 @@ const PRISM_SUITE_STYLES = `
     flex-direction: column;
     background: var(--prism-bg);
     color: var(--prism-text);
-    border-left: 1px solid var(--prism-border);
+    border-inline-start: 1px solid var(--prism-border);
     box-shadow: none;
     pointer-events: none;
     visibility: hidden;
-    transform: translateX(102%);
-    transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), visibility 0s linear 0.22s;
+    transform: none;
+    transition: inset-inline-end 0.22s cubic-bezier(0.16, 1, 0.3, 1), visibility 0s linear 0.22s;
     user-select: auto;
   }
   .settings-drawer[data-open="true"] {
-    transform: translateX(0);
+    inset-inline-end: 0;
+    transform: none;
     box-shadow: -8px 0 28px rgba(0, 0, 0, 0.22);
     pointer-events: auto;
     visibility: visible;
-    transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), visibility 0s linear 0s;
+    transition: inset-inline-end 0.22s cubic-bezier(0.16, 1, 0.3, 1), visibility 0s linear 0s;
   }
   .drawer-header {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 12px 14px;
+    padding: 10px 12px 10px 14px;
     border-bottom: 1px solid var(--prism-border);
   }
   .drawer-title {
@@ -6227,22 +7029,34 @@ const PRISM_SUITE_STYLES = `
   }
   .drawer-close-btn {
     appearance: none;
-    border: 1px solid var(--prism-border);
+    border: none;
     background: transparent;
     color: var(--prism-muted);
-    font-size: 18px;
-    line-height: 1;
-    padding: 3px 8px;
-    border-radius: 6px;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border-radius: 8px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     cursor: pointer;
+    outline: none;
+    transition: background-color 0.16s ease, color 0.16s ease;
+  }
+  .drawer-close-btn ha-icon {
+    --mdc-icon-size: 18px;
+    color: currentColor;
+    display: inline-flex;
   }
   .drawer-close-btn:hover {
     color: var(--prism-text);
-    background: var(--prism-surface);
+    background: color-mix(in srgb, var(--prism-text) 8%, transparent);
   }
   .drawer-body {
     flex: 1;
     overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
     padding: 12px 14px 18px;
   }
 `;
@@ -6254,21 +7068,21 @@ const PRISM_SUITE_STYLES = `
 function createPrismIconNode(iconName) {
   const wrap = document.createElement("span");
   wrap.className = "prism-icon";
-  const clean = String(iconName || "mdi:gauge").trim();
+  const raw = String(iconName || "mdi:gauge").trim();
+  const clean = /^[a-z0-9_]+:[a-z0-9_-]+$/i.test(raw) ? raw : "mdi:gauge";
   const canUseHaIcon =
-    typeof customElements !== "undefined" &&
-    Boolean(customElements.get("ha-icon")) &&
-    !Object.prototype.hasOwnProperty.call(MDI_ICON_PATHS, clean.toLowerCase());
+    typeof customElements !== "undefined" && Boolean(customElements.get("ha-icon"));
 
   if (canUseHaIcon) {
     const haIcon = document.createElement("ha-icon");
     haIcon.setAttribute("icon", clean);
+    haIcon.setAttribute("aria-hidden", "true");
     wrap.appendChild(haIcon);
     return wrap;
   }
 
   const pathD = PrismCore.resolveMdiPath(clean);
-  wrap.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${pathD}"></path></svg>`;
+  wrap.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${escapeHtml(pathD)}"></path></svg>`;
   return wrap;
 }
 
@@ -6284,10 +7098,20 @@ function wireInteractiveNode(node, rec, card) {
   node.dataset.clickable = String(clickable);
   if (clickable) {
     node.tabIndex = 0;
+    node.title = `${rec.displayName}: ${rec.formattedValue}`;
     node.dataset.haptic = "light";
     node.addEventListener("click", () => card._dispatchMoreInfo(rec.entityId));
     node.addEventListener("keydown", (ev) => {
-      if (ev.key === "Enter" || ev.key === " ") {
+      if (ev.key === "Enter") {
+        ev.preventDefault();
+        card._haptic("light");
+        card._dispatchMoreInfo(rec.entityId);
+      } else if (ev.key === " ") {
+        ev.preventDefault();
+      }
+    });
+    node.addEventListener("keyup", (ev) => {
+      if (ev.key === " ") {
         ev.preventDefault();
         card._haptic("light");
         card._dispatchMoreInfo(rec.entityId);
@@ -6554,11 +7378,11 @@ const PrismStageRenderers = Object.freeze({
       if (cfg.show_min_max !== false) {
         const pMin = PrismCore.polarToCartesian(cx, cy, r + 15, startDeg + 3);
         const pMax = PrismCore.polarToCartesian(cx, cy, r + 15, endDeg - 3);
-        const minTxt = PrismCore.formatMetricNumber(rec.min, cfg.decimals, "");
-        const maxTxt = PrismCore.formatMetricNumber(rec.max, cfg.decimals, "");
+        const minTxt = PrismCore.formatMetricNumber(rec.min, rec.decimals ?? cfg.decimals, "");
+        const maxTxt = PrismCore.formatMetricNumber(rec.max, rec.decimals ?? cfg.decimals, "");
         svgParts.push(
-          `<text x="${pMin.x.toFixed(1)}" y="${(pMin.y + 4).toFixed(1)}" text-anchor="middle" fill="var(--prism-muted)" font-size="9.5" font-weight="600">${minTxt}</text>`,
-          `<text x="${pMax.x.toFixed(1)}" y="${(pMax.y + 4).toFixed(1)}" text-anchor="middle" fill="var(--prism-muted)" font-size="9.5" font-weight="600">${maxTxt}</text>`
+          `<text x="${pMin.x.toFixed(1)}" y="${(pMin.y + 4).toFixed(1)}" text-anchor="middle" fill="var(--prism-muted)" font-size="9.5" font-weight="600">${escapeHtml(minTxt)}</text>`,
+          `<text x="${pMax.x.toFixed(1)}" y="${(pMax.y + 4).toFixed(1)}" text-anchor="middle" fill="var(--prism-muted)" font-size="9.5" font-weight="600">${escapeHtml(maxTxt)}</text>`
         );
       }
 
@@ -7090,11 +7914,31 @@ const PrismStageRenderers = Object.freeze({
       } else {
         segEl.style.width = `${seg.sizePct.toFixed(2)}%`;
       }
-      segEl.title = `${seg.displayName}: ${seg.formattedValue} (${seg.sharePct.toFixed(1)}%)`;
+      const segSummary = `${seg.displayName}: ${seg.formattedValue} (${seg.sharePct.toFixed(1)}%)`;
+      segEl.title = segSummary;
       if (seg.entityId) {
         segEl.dataset.clickable = "true";
         segEl.dataset.haptic = "light";
+        segEl.tabIndex = 0;
+        segEl.setAttribute("role", "button");
+        segEl.setAttribute("aria-label", segSummary);
         segEl.addEventListener("click", () => card._dispatchMoreInfo(seg.entityId));
+        segEl.addEventListener("keydown", (ev) => {
+          if (ev.key === "Enter") {
+            ev.preventDefault();
+            card._haptic("light");
+            card._dispatchMoreInfo(seg.entityId);
+          } else if (ev.key === " ") {
+            ev.preventDefault();
+          }
+        });
+        segEl.addEventListener("keyup", (ev) => {
+          if (ev.key === " ") {
+            ev.preventDefault();
+            card._haptic("light");
+            card._dispatchMoreInfo(seg.entityId);
+          }
+        });
       }
       track.appendChild(segEl);
     }
@@ -7345,12 +8189,26 @@ const PrismStageRenderers = Object.freeze({
     const grid = document.createElement("div");
     grid.className = "suite-showcase-grid";
 
-    const addPanel = (label, tag, spanFull, fn) => {
+    const addPanel = (label, tag, iconName, spanFull, fn) => {
       const panel = document.createElement("section");
       panel.className = `suite-panel${spanFull ? " span-full" : ""}`;
       const hdr = document.createElement("div");
       hdr.className = "suite-panel-hdr";
-      hdr.innerHTML = `<span class="suite-panel-name">${label}</span><span class="suite-panel-tag">${tag}</span>`;
+
+      const titleWrap = document.createElement("span");
+      titleWrap.className = "suite-panel-title-wrap";
+      titleWrap.appendChild(createPrismIconNode(iconName));
+      const nameSpan = document.createElement("span");
+      nameSpan.className = "suite-panel-name";
+      nameSpan.textContent = label;
+      titleWrap.appendChild(nameSpan);
+
+      const tagSpan = document.createElement("span");
+      tagSpan.className = "suite-panel-tag";
+      tagSpan.textContent = tag;
+
+      hdr.append(titleWrap, tagSpan);
+
       const body = document.createElement("div");
       body.style.display = "flex";
       body.style.flexDirection = "column";
@@ -7366,12 +8224,12 @@ const PrismStageRenderers = Object.freeze({
     const radialSlice = [pick(0), pick(2), pick(4)].filter(Boolean);
     const bulletSlice = [pick(0), pick(4)].filter(Boolean);
 
-    addPanel("Prism Bar", "prism-bar", false, (body) => {
+    addPanel("Prism Bar", "prism-bar", "mdi:chart-bar", false, (body) => {
       body.style.setProperty("--prism-bar-h", "30px");
       this.renderBars(body, barSlice, { ...cfg, orientation: "horizontal", bar_height: 30 }, card);
     });
 
-    addPanel("Prism Gauge", "prism-gauge", false, (body) => {
+    addPanel("Prism Gauge", "prism-gauge", "mdi:gauge", false, (body) => {
       body.style.setProperty("--prism-gauge-size", isFull ? "156px" : "136px");
       this.renderGauges(
         body,
@@ -7388,7 +8246,7 @@ const PrismStageRenderers = Object.freeze({
       );
     });
 
-    addPanel("Prism Sparkline", "prism-sparkline", false, (body) => {
+    addPanel("Prism Sparkline", "prism-sparkline", "mdi:chart-areaspline", false, (body) => {
       body.style.setProperty("--prism-spark-h", "50px");
       this.renderSparklines(
         body,
@@ -7405,7 +8263,7 @@ const PrismStageRenderers = Object.freeze({
       );
     });
 
-    addPanel("Prism Radial", "prism-radial", false, (body) => {
+    addPanel("Prism Radial", "prism-radial", "mdi:chart-donut", false, (body) => {
       this.renderRadials(
         body,
         radialSlice,
@@ -7422,7 +8280,7 @@ const PrismStageRenderers = Object.freeze({
       );
     });
 
-    addPanel("Prism Stat", "prism-stat", false, (body) => {
+    addPanel("Prism Stat", "prism-stat", "mdi:numeric", false, (body) => {
       this.renderStats(
         body,
         isFull ? [pick(0), pick(3)] : [pick(3)],
@@ -7437,12 +8295,15 @@ const PrismStageRenderers = Object.freeze({
       );
     });
 
-    addPanel("Prism Stack", "prism-stack", false, (body) => {
+    addPanel("Prism Stack", "prism-stack", "mdi:chart-bar-stacked", false, (body) => {
       body.style.setProperty("--prism-stack-size", "30px");
-      const stackSample = PrismCore.computeCardTelemetry(
-        normalizeConfig({ ...cfg, entities: STACK_DEFAULT_ENTITIES }, "prism-stack"),
-        card._hass
-      );
+      const hasConfiguredEntities = records.some((r) => Boolean(r?.entityId));
+      const stackSample = hasConfiguredEntities
+        ? records
+        : PrismCore.computeCardTelemetry(
+            normalizeConfig({ ...cfg, entities: STACK_DEFAULT_ENTITIES }, "prism-stack"),
+            card._hass
+          );
       this.renderStack(
         body,
         isFull ? stackSample.slice(0, 4) : stackSample.slice(0, 2),
@@ -7458,7 +8319,7 @@ const PrismStageRenderers = Object.freeze({
       );
     });
 
-    addPanel("Prism Bullet", "prism-bullet", true, (body) => {
+    addPanel("Prism Bullet", "prism-bullet", "mdi:bullseye-arrow", true, (body) => {
       body.style.setProperty("--prism-bullet-h", "24px");
       this.renderBullets(body, bulletSlice, { ...cfg, orientation: "horizontal" }, card);
     });
@@ -7517,6 +8378,7 @@ class PrismBaseCard extends HTMLElement {
     this._hydratingUserDataKey = null;
     this._hass = null;
     this._isPanel = false;
+    this._editPreview = false;
     this._pickerPreviewMode = false;
     this._drawerOpen = false;
     this._domBuilt = false;
@@ -7526,9 +8388,13 @@ class PrismBaseCard extends HTMLElement {
     this._resizeObserver = null;
     this._saveDebounceTimer = null;
     this._postLayoutTimer = null;
+    this._postMountRafId = null;
     this._historyRefreshTimer = null;
+    this._pendingVisibleRefresh = false;
+    this._waitingForHaIconDef = false;
     this._lastEntityStatesKey = "";
     this._boundWindowResize = () => this._handleViewportEnvironmentChange();
+    this._boundVisibilityChange = () => this._handleVisibilityChange();
     this._resolveAssetUrl = (relPath) => resolveAssetUrl(relPath, this._hass);
   }
 
@@ -7562,6 +8428,94 @@ class PrismBaseCard extends HTMLElement {
     return this._isPanel;
   }
 
+  set preview(value) {
+    const next = Boolean(value);
+    if (this._editPreview !== next) {
+      this._editPreview = next;
+      if (this.isConnected && !this._pickerPreviewMode) {
+        this._handleViewportEnvironmentChange();
+      }
+    }
+  }
+
+  get preview() {
+    return this._editPreview;
+  }
+
+  _isAdminUser() {
+    return Boolean(this._hass?.user?.is_admin === true);
+  }
+
+  _isAdminCaller() {
+    if (!this._hass || !this._hass.user) return true;
+    return Boolean(this._hass.user.is_admin === true);
+  }
+
+  _resolveEffectiveAdminLock(cardId, inEditDialog = false) {
+    if (!inEditDialog) {
+      const lockEnv = readLocalAdminLockOverride(this._storagePrefix, cardId, this._baseSig);
+      if (lockEnv && typeof lockEnv.admin_lock === "boolean") {
+        return lockEnv.admin_lock;
+      }
+    }
+    return Boolean(this._baseConfig?.admin_lock !== false);
+  }
+
+  _shouldHideGearForCaller() {
+    if (this._isAdminCaller()) return false;
+    const cardId = this._config?.card_id || this._baseConfig?.card_id || "default";
+    const inEditDialog = this.isConnected && this._isInsideEditDialog();
+    const locked = this._resolveEffectiveAdminLock(cardId, inEditDialog);
+    return locked && !HAS_USER_SPECIFIC_SETTINGS;
+  }
+
+  _syncAdminLockUi() {
+    const isAdmin = this._isAdminUser();
+    const hideGear = this._shouldHideGearForCaller();
+    this.dataset.isAdmin = String(isAdmin);
+    this.dataset.gearHidden = String(hideGear);
+    const gearBtn = this.shadowRoot?.querySelector('[data-role="settings-gear"]');
+    if (gearBtn) {
+      gearBtn.hidden = hideGear;
+    }
+    if (hideGear && this._drawerOpen) {
+      this._toggleDrawer(false);
+    }
+  }
+
+  _reconcileCallerConfigForRole() {
+    if (!this._baseConfig) return false;
+    const inEditDialog = this.isConnected && this._isInsideEditDialog();
+    const cardId = this._config?.card_id || this._baseConfig?.card_id || "default";
+    const effectiveLocked = this._resolveEffectiveAdminLock(cardId, inEditDialog);
+    const localEnv = inEditDialog
+      ? null
+      : readLocalConfigOverride(this._storagePrefix, cardId, this._baseSig);
+    const sanitizedOverride = sanitizeOverrideForCaller(
+      localEnv?.config,
+      effectiveLocked,
+      this._isAdminCaller()
+    );
+    const nextConfig = normalizeConfig(
+      {
+        ...deepClone(this._baseConfig),
+        ...sanitizedOverride,
+        admin_lock: effectiveLocked,
+        type: `custom:${this._cardTag}`,
+        card_id: cardId,
+      },
+      this._cardTag
+    );
+    const prevSig = computeConfigSignature(this._config, this._cardTag);
+    const nextSig = computeConfigSignature(nextConfig, this._cardTag);
+    this._config = nextConfig;
+    const liveEditor = this.shadowRoot?.querySelector('[data-role="live-editor"]');
+    if (liveEditor && typeof liveEditor.setConfig === "function") {
+      liveEditor.setConfig(this._config);
+    }
+    return prevSig !== nextSig;
+  }
+
   setConfig(config) {
     if (!config || typeof config !== "object") {
       throw new Error(`${this._spec.title}: Invalid configuration provided.`);
@@ -7586,15 +8540,23 @@ class PrismBaseCard extends HTMLElement {
     this._baseSig = nextBaseSig;
 
     const inEditDialog = this.isConnected && this._isInsideEditDialog();
+    const effectiveLocked = this._resolveEffectiveAdminLock(resolvedCardId, inEditDialog);
     const localEnv = inEditDialog
       ? null
       : readLocalConfigOverride(this._storagePrefix, resolvedCardId, this._baseSig);
     this._localOverrideUpdatedAt = localEnv ? localEnv.updated_at : 0;
 
+    const sanitizedOverride = sanitizeOverrideForCaller(
+      localEnv?.config,
+      effectiveLocked,
+      this._isAdminCaller()
+    );
+
     this._config = normalizeConfig(
       {
         ...deepClone(this._baseConfig),
-        ...(localEnv?.config || {}),
+        ...sanitizedOverride,
+        admin_lock: effectiveLocked,
         type: `custom:${this._cardTag}`,
         card_id: resolvedCardId,
       },
@@ -7604,7 +8566,7 @@ class PrismBaseCard extends HTMLElement {
     if (!this._domBuilt) {
       this._buildShadowDOM();
     }
-    this._syncAdminAccess();
+    this._syncAdminLockUi();
 
     if (this.isConnected) {
       this._pickerPreviewMode = this._isInsideCardPicker();
@@ -7623,22 +8585,76 @@ class PrismBaseCard extends HTMLElement {
     }
   }
 
+  _hasRelevantHassChange(prevHass, nextHass) {
+    if (!prevHass || !nextHass) return true;
+    if (prevHass.locale?.language !== nextHass.locale?.language) return true;
+    if (
+      prevHass.config?.unit_system?.temperature !==
+      nextHass.config?.unit_system?.temperature
+    ) {
+      return true;
+    }
+    if (
+      prevHass.selectedTheme !== nextHass.selectedTheme ||
+      prevHass.themes?.darkMode !== nextHass.themes?.darkMode
+    ) {
+      return true;
+    }
+    const prevStates = prevHass.states;
+    const nextStates = nextHass.states;
+    if (!prevStates || !nextStates) return prevStates !== nextStates;
+    for (const item of this._config.entities || []) {
+      if (!item.entity) continue;
+      if (prevStates[item.entity] !== nextStates[item.entity]) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   set hass(hass) {
+    const prevHass = this._hass;
+    const roleOrUserChanged =
+      !prevHass ||
+      prevHass.user?.is_admin !== hass?.user?.is_admin ||
+      prevHass.user?.id !== hass?.user?.id;
+
     this._hass = hass;
-    this._syncAdminAccess();
+
+    let configChangedOnRole = false;
+    if (roleOrUserChanged) {
+      configChangedOnRole = this._reconcileCallerConfigForRole();
+      this._syncAdminLockUi();
+    }
+
     const liveEditor = this.shadowRoot?.querySelector('[data-role="live-editor"]');
     if (liveEditor) {
       liveEditor.hass = hass;
     }
+
     if (!this.isConnected || this._pickerPreviewMode) {
       return;
     }
-    this._hydrateUserConfigFromHass();
 
-    const nextStatesKey = this._computeWatchedEntityKey(hass);
-    if (nextStatesKey !== this._lastEntityStatesKey) {
-      this._lastEntityStatesKey = nextStatesKey;
-      this._renderStage();
+    if (roleOrUserChanged || !this._hydratedUserDataKey) {
+      this._hydrateUserConfigFromHass();
+    }
+
+    if (configChangedOnRole) {
+      this._applyConfigToView();
+      return;
+    }
+
+    if (this._hasRelevantHassChange(prevHass, hass)) {
+      const nextStatesKey = this._computeWatchedEntityKey(hass);
+      if (nextStatesKey !== this._lastEntityStatesKey) {
+        this._lastEntityStatesKey = nextStatesKey;
+        if (typeof document !== "undefined" && document.hidden) {
+          this._pendingVisibleRefresh = true;
+        } else {
+          this._renderStage();
+        }
+      }
     }
 
     if (this._domBuilt && String(this._isFullHeightActive()) !== this.dataset.fullscreen) {
@@ -7650,34 +8666,37 @@ class PrismBaseCard extends HTMLElement {
     return this._hass;
   }
 
-  _isAdminUser() {
-    return Boolean(this._hass?.user?.is_admin === true);
-  }
-
-  _syncAdminAccess() {
-    const isAdmin = this._isAdminUser();
-    this.dataset.isAdmin = String(isAdmin);
-    const gearBtn = this.shadowRoot?.querySelector('[data-role="settings-gear"]');
-    if (gearBtn) {
-      gearBtn.hidden = !isAdmin;
+  _handleVisibilityChange() {
+    if (
+      typeof document === "undefined" ||
+      document.hidden ||
+      !this.isConnected ||
+      this._pickerPreviewMode
+    ) {
+      return;
     }
-    if (!isAdmin && this._drawerOpen) {
-      this._toggleDrawer(false);
+    if (this._pendingVisibleRefresh) {
+      this._pendingVisibleRefresh = false;
+      this._renderStage();
     }
   }
 
   _computeWatchedEntityKey(hass) {
     if (!hass?.states) return "no-hass";
-    const parts = [];
+    const lang = hass.locale?.language || "";
+    const tempU = hass.config?.unit_system?.temperature || "";
+    const themeKey = `${hass.selectedTheme || ""}:${hass.themes?.darkMode ?? ""}`;
+    const parts = [`${lang}:${tempU}:${themeKey}`];
     for (const item of this._config.entities || []) {
       if (!item.entity) continue;
       const st = hass.states[item.entity];
       if (!st) {
-        parts.push(`${item.entity}:missing`);
+        parts.push(`${item.entity}:${item.attribute || ""}:missing`);
       } else {
         const a = st.attributes || {};
+        const customAttrVal = item.attribute ? (a[item.attribute] ?? "") : "";
         parts.push(
-          `${item.entity}:${st.state}:${a.current_temperature ?? ""}:${a.temperature ?? ""}:${a.brightness ?? ""}:${a.min ?? ""}:${a.max ?? ""}:${a.unit_of_measurement ?? ""}`
+          `${item.entity}:${item.attribute || ""}:${st.state}:${customAttrVal}:${a.friendly_name ?? ""}:${a.icon ?? ""}:${a.device_class ?? ""}:${a.current_temperature ?? ""}:${a.temperature ?? ""}:${a.min_temp ?? ""}:${a.max_temp ?? ""}:${a.brightness ?? ""}:${a.volume_level ?? ""}:${a.elevation ?? ""}:${a.min ?? ""}:${a.max ?? ""}:${a.unit_of_measurement ?? ""}:${a.temperature_unit ?? ""}`
         );
       }
     }
@@ -7685,6 +8704,9 @@ class PrismBaseCard extends HTMLElement {
   }
 
   getCardSize() {
+    if (this._config?.height_mode === "fixed") {
+      return Math.max(1, Math.round(this._getCardHeight() / 50));
+    }
     const count = (this._config.entities || []).length || 4;
     return Math.max(2, Math.ceil((count * 52 + (this._config.show_header ? 48 : 16)) / 50));
   }
@@ -7702,7 +8724,7 @@ class PrismBaseCard extends HTMLElement {
     if (!this._domBuilt) {
       this._buildShadowDOM();
     }
-    this._syncAdminAccess();
+    this._syncAdminLockUi();
 
     this._pickerPreviewMode = this._isInsideCardPicker();
     this.dataset.pickerPreview = String(this._pickerPreviewMode);
@@ -7721,9 +8743,14 @@ class PrismBaseCard extends HTMLElement {
     this._applyConfigToView();
     this._hydrateUserConfigFromHass();
 
+    if (typeof document !== "undefined") {
+      document.addEventListener("visibilitychange", this._boundVisibilityChange);
+    }
+
     if (typeof window !== "undefined") {
       window.addEventListener("resize", this._boundWindowResize, { passive: true });
-      window.requestAnimationFrame(() => {
+      this._postMountRafId = window.requestAnimationFrame(() => {
+        this._postMountRafId = null;
         this._handleViewportEnvironmentChange();
       });
       this._postLayoutTimer = setTimeout(() => {
@@ -7735,8 +8762,16 @@ class PrismBaseCard extends HTMLElement {
 
   disconnectedCallback() {
     this._pendingHaptics.clear();
+    this._pendingVisibleRefresh = false;
+    if (typeof document !== "undefined") {
+      document.removeEventListener("visibilitychange", this._boundVisibilityChange);
+    }
     if (typeof window !== "undefined") {
       window.removeEventListener("resize", this._boundWindowResize);
+      if (this._postMountRafId !== null) {
+        window.cancelAnimationFrame(this._postMountRafId);
+        this._postMountRafId = null;
+      }
     }
     if (this._postLayoutTimer) {
       clearTimeout(this._postLayoutTimer);
@@ -7755,15 +8790,28 @@ class PrismBaseCard extends HTMLElement {
       this._saveDebounceTimer = null;
       this._persistUserConfigOverride();
     }
+    for (const dlg of this.shadowRoot?.querySelectorAll("dialog[open]") || []) {
+      try {
+        dlg.close();
+      } catch (_) {}
+    }
   }
 
   _handleAsyncHistoryReady() {
     if (!this.isConnected || this._pickerPreviewMode) return;
+    if (typeof document !== "undefined" && document.hidden) {
+      this._pendingVisibleRefresh = true;
+      return;
+    }
     if (this._historyRefreshTimer) return;
     this._historyRefreshTimer = setTimeout(() => {
       this._historyRefreshTimer = null;
       if (this.isConnected && !this._pickerPreviewMode) {
-        this._renderStage();
+        if (typeof document !== "undefined" && document.hidden) {
+          this._pendingVisibleRefresh = true;
+        } else {
+          this._renderStage();
+        }
       }
     }, 60);
   }
@@ -7813,7 +8861,7 @@ class PrismBaseCard extends HTMLElement {
   }
 
   _isFullHeightActive() {
-    if (this._pickerPreviewMode || this._isInsideEditDialog()) {
+    if (this._pickerPreviewMode || this._editPreview || this._isInsideEditDialog()) {
       return false;
     }
 
@@ -7856,6 +8904,19 @@ class PrismBaseCard extends HTMLElement {
     return false;
   }
 
+  _isDrawerFocusedWhileOpen() {
+    if (!this._drawerOpen || !this.shadowRoot) return false;
+    const drawer = this.shadowRoot.querySelector('.settings-drawer[data-open="true"]');
+    if (!drawer) return false;
+    try {
+      if (typeof drawer.matches === "function" && drawer.matches(":focus-within")) {
+        return true;
+      }
+    } catch (_) {}
+    const active = this.shadowRoot.activeElement;
+    return Boolean(active && drawer.contains(active));
+  }
+
   _applyFullscreenHeight(viewport) {
     const fullHeight = this._isFullHeightActive();
     this.dataset.fullscreen = String(fullHeight);
@@ -7896,6 +8957,7 @@ class PrismBaseCard extends HTMLElement {
 
   _handleViewportEnvironmentChange() {
     if (!this._domBuilt || this._pickerPreviewMode) return;
+    if (this._isDrawerFocusedWhileOpen()) return;
     const viewport = this.shadowRoot?.querySelector('[data-role="viewport"]');
     this._applyFullscreenHeight(viewport);
   }
@@ -7904,7 +8966,11 @@ class PrismBaseCard extends HTMLElement {
     const viewport = this.shadowRoot?.querySelector('[data-role="viewport"]');
     if (!viewport || typeof ResizeObserver !== "function" || this._resizeObserver) return;
     this._resizeObserver = new ResizeObserver(() => {
-      if (!this._pickerPreviewMode && this._isFullHeightActive()) {
+      if (
+        !this._pickerPreviewMode &&
+        this._isFullHeightActive() &&
+        !this._isDrawerFocusedWhileOpen()
+      ) {
         this._applyFullscreenHeight(viewport);
       }
     });
@@ -7972,8 +9038,8 @@ class PrismBaseCard extends HTMLElement {
         <div class="viewport" data-role="viewport">
           <div class="picker-preview" data-role="picker-preview" aria-hidden="true">
             <div class="picker-header">
-              <span data-role="picker-title">${spec.title}</span>
-              <span class="picker-pill">${spec.pickerPill}</span>
+              <span data-role="picker-title">${escapeHtml(spec.title)}</span>
+              <span class="picker-pill">${escapeHtml(spec.pickerPill)}</span>
             </div>
             ${buildCardPickerArtHTML(this._cardTag)}
           </div>
@@ -7996,9 +9062,7 @@ class PrismBaseCard extends HTMLElement {
           aria-label="Card Settings"
           title="Card Settings"
         >
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.48.48 0 0 0-.48-.41h-3.84a.48.48 0 0 0-.48.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96a.49.49 0 0 0-.59.22L2.74 8.87a.48.48 0 0 0 .12.61l2.03 1.58c-.05.3-.07.62-.07.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.48-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32a.49.49 0 0 0-.12-.61l-2.03-1.58ZM12 15.6A3.6 3.6 0 1 1 12 8.4a3.6 3.6 0 0 1 0 7.2Z"/>
-          </svg>
+          <ha-icon icon="mdi:cog" aria-hidden="true"></ha-icon>
         </button>
 
         <div class="drawer-backdrop" data-role="drawer-backdrop"></div>
@@ -8009,15 +9073,16 @@ class PrismBaseCard extends HTMLElement {
           aria-label="Card Settings Drawer"
         >
           <div class="drawer-header">
-            <span class="drawer-title">${spec.title} Settings</span>
+            <span class="drawer-title">${escapeHtml(spec.title)} Settings</span>
             <button
               type="button"
               class="drawer-close-btn"
               data-role="settings-close"
               data-haptic="light"
               aria-label="Close Settings"
+              title="Close Settings"
             >
-              &times;
+              <ha-icon icon="mdi:close" aria-hidden="true"></ha-icon>
             </button>
           </div>
           <div class="drawer-body" data-role="drawer-body"></div>
@@ -8054,11 +9119,11 @@ class PrismBaseCard extends HTMLElement {
     });
 
     this._domBuilt = true;
-    this._syncAdminAccess();
+    this._syncAdminLockUi();
   }
 
   _toggleDrawer(open) {
-    if (open && !this._isAdminUser()) {
+    if (open && this._shouldHideGearForCaller()) {
       return;
     }
     this._drawerOpen = Boolean(open);
@@ -8073,12 +9138,14 @@ class PrismBaseCard extends HTMLElement {
       if (!liveEditor) {
         liveEditor = document.createElement(this._editorTag);
         liveEditor.dataset.role = "live-editor";
+        liveEditor.dataset.liveDrawer = "true";
         liveEditor.hass = this._hass;
         liveEditor.addEventListener("config-changed", (ev) => {
           this._handleLiveEditorConfigChanged(ev);
         });
         drawerBody.appendChild(liveEditor);
       }
+      liveEditor.hass = this._hass;
       liveEditor.setConfig(this._config);
     }
 
@@ -8094,18 +9161,45 @@ class PrismBaseCard extends HTMLElement {
     if (!updated || typeof updated !== "object") return;
 
     const cardId = this._config?.card_id || updated.card_id || "default";
+    const isAdmin = this._isAdminUser();
+    const now = Date.now();
+
+    let effectiveLocked = this._resolveEffectiveAdminLock(cardId, false);
+    if (isAdmin && typeof updated.admin_lock === "boolean") {
+      effectiveLocked = Boolean(updated.admin_lock);
+      writeLocalAdminLockOverride(
+        this._storagePrefix,
+        cardId,
+        effectiveLocked,
+        this._baseSig,
+        now
+      );
+    }
+
+    if (!this._isAdminCaller() && effectiveLocked && !HAS_USER_SPECIFIC_SETTINGS) {
+      this._syncAdminLockUi();
+      return;
+    }
+
+    const sanitizedPayload = sanitizeOverrideForCaller(
+      updated,
+      effectiveLocked,
+      this._isAdminCaller()
+    );
 
     this._config = normalizeConfig(
       {
-        ...deepClone(updated),
+        ...deepClone(this._baseConfig || this._spec.defaultConfig),
+        ...deepClone(sanitizedPayload),
+        admin_lock: effectiveLocked,
         type: `custom:${this._cardTag}`,
         card_id: cardId,
       },
       this._cardTag
     );
+    this._syncAdminLockUi();
     this._applyConfigToView();
 
-    const now = Date.now();
     this._localOverrideUpdatedAt = now;
     writeLocalConfigOverride(this._storagePrefix, cardId, this._config, this._baseSig, now);
 
@@ -8124,11 +9218,18 @@ class PrismBaseCard extends HTMLElement {
     }
 
     const cardId = this._config?.card_id || "default";
+    const effectiveLocked = this._resolveEffectiveAdminLock(cardId, false);
+    if (!this._isAdminCaller() && effectiveLocked && !HAS_USER_SPECIFIC_SETTINGS) {
+      return;
+    }
+
     const storageKey = getStorageKey(this._storagePrefix, cardId);
     const payload = {
       base_sig: this._baseSig || computeConfigSignature(this._baseConfig || this._config, this._cardTag),
       updated_at: this._localOverrideUpdatedAt || Date.now(),
-      config: deepClone(this._config),
+      config: deepClone(
+        sanitizeOverrideForCaller(this._config, effectiveLocked, this._isAdminCaller())
+      ),
     };
 
     try {
@@ -8202,23 +9303,43 @@ class PrismBaseCard extends HTMLElement {
       }
 
       if (remoteEnv && remoteEnv.updated_at >= (this._localOverrideUpdatedAt || 0)) {
+        const isAdmin = this._isAdminCaller();
+        if (isAdmin && typeof remoteEnv.config?.admin_lock === "boolean") {
+          writeLocalAdminLockOverride(
+            this._storagePrefix,
+            cardId,
+            Boolean(remoteEnv.config.admin_lock),
+            this._baseSig,
+            remoteEnv.updated_at
+          );
+        }
+        const effectiveLocked = this._resolveEffectiveAdminLock(cardId, false);
+        const sanitizedRemote = sanitizeOverrideForCaller(
+          remoteEnv.config,
+          effectiveLocked,
+          isAdmin
+        );
         this._localOverrideUpdatedAt = remoteEnv.updated_at;
         this._config = normalizeConfig(
           {
             ...deepClone(this._baseConfig || this._spec.defaultConfig),
-            ...remoteEnv.config,
+            ...sanitizedRemote,
+            admin_lock: effectiveLocked,
             type: `custom:${this._cardTag}`,
             card_id: cardId,
           },
           this._cardTag
         );
-        writeLocalConfigOverride(
-          this._storagePrefix,
-          cardId,
-          this._config,
-          this._baseSig,
-          remoteEnv.updated_at
-        );
+        if (isAdmin || !effectiveLocked || HAS_USER_SPECIFIC_SETTINGS) {
+          writeLocalConfigOverride(
+            this._storagePrefix,
+            cardId,
+            this._config,
+            this._baseSig,
+            remoteEnv.updated_at
+          );
+        }
+        this._syncAdminLockUi();
         const liveEditor = this.shadowRoot?.querySelector('[data-role="live-editor"]');
         if (liveEditor && typeof liveEditor.setConfig === "function") {
           liveEditor.setConfig(this._config);
@@ -8282,6 +9403,26 @@ class PrismBaseCard extends HTMLElement {
     const stage = this.shadowRoot?.querySelector('[data-role="prism-stage"]');
     if (!stage) return;
 
+    if (
+      typeof customElements !== "undefined" &&
+      !customElements.get("ha-icon") &&
+      !this._waitingForHaIconDef &&
+      typeof customElements.whenDefined === "function"
+    ) {
+      this._waitingForHaIconDef = true;
+      customElements
+        .whenDefined("ha-icon")
+        .then(() => {
+          this._waitingForHaIconDef = false;
+          if (this.isConnected && !this._pickerPreviewMode) {
+            this._renderStage();
+          }
+        })
+        .catch(() => {
+          this._waitingForHaIconDef = false;
+        });
+    }
+
     const cfg = this._config;
     const records = PrismCore.computeCardTelemetry(cfg, this._hass);
     const mode = this._resolveModeKey();
@@ -8336,6 +9477,9 @@ class PrismBarCard extends PrismBaseCard {
   }
 
   getCardSize() {
+    if (this._config?.height_mode === "fixed") {
+      return Math.max(1, Math.round(this._getCardHeight() / 50));
+    }
     if (this._config.orientation === "vertical") return 4;
     const count = (this._config.entities || []).length || 4;
     return Math.max(2, Math.ceil((count * 46 + (this._config.show_header ? 48 : 16)) / 50));
@@ -8352,6 +9496,9 @@ class PrismGaugeCard extends PrismBaseCard {
   }
 
   getCardSize() {
+    if (this._config?.height_mode === "fixed") {
+      return Math.max(1, Math.round(this._getCardHeight() / 50));
+    }
     return 4;
   }
 }
@@ -8366,6 +9513,9 @@ class PrismSparklineCard extends PrismBaseCard {
   }
 
   getCardSize() {
+    if (this._config?.height_mode === "fixed") {
+      return Math.max(1, Math.round(this._getCardHeight() / 50));
+    }
     return 5;
   }
 }
@@ -8380,6 +9530,9 @@ class PrismRadialCard extends PrismBaseCard {
   }
 
   getCardSize() {
+    if (this._config?.height_mode === "fixed") {
+      return Math.max(1, Math.round(this._getCardHeight() / 50));
+    }
     return 4;
   }
 }
@@ -8394,6 +9547,9 @@ class PrismStatCard extends PrismBaseCard {
   }
 
   getCardSize() {
+    if (this._config?.height_mode === "fixed") {
+      return Math.max(1, Math.round(this._getCardHeight() / 50));
+    }
     return 3;
   }
 }
@@ -8408,6 +9564,9 @@ class PrismStackCard extends PrismBaseCard {
   }
 
   getCardSize() {
+    if (this._config?.height_mode === "fixed") {
+      return Math.max(1, Math.round(this._getCardHeight() / 50));
+    }
     return 3;
   }
 }
@@ -8422,6 +9581,9 @@ class PrismBulletCard extends PrismBaseCard {
   }
 
   getCardSize() {
+    if (this._config?.height_mode === "fixed") {
+      return Math.max(1, Math.round(this._getCardHeight() / 50));
+    }
     return 4;
   }
 }
@@ -8437,6 +9599,9 @@ class PrismMetricsCard extends PrismBaseCard {
   }
 
   getCardSize() {
+    if (this._config?.height_mode === "fixed") {
+      return Math.max(1, Math.round(this._getCardHeight() / 50));
+    }
     return this._resolveModeKey() === "suite" ? 8 : 4;
   }
 }

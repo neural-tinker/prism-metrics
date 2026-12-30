@@ -3,8 +3,8 @@
   "domain": "prism_metrics",
   "target_type": "card",
   "card_title": "Prism Metrics",
-  "card_description": "7-card zero-helper Home Assistant visual telemetry suite (Bar, Gauge, Sparkline, Radial, Stat, Stack & Bullet) with 2D/3D styling and 3-tier severity coloring.",
-  "version": "1.1.3",
+  "card_description": "**Prism Metrics** (`v1.1.4`) is a modern, accessible, zero-helper Home Assistant visual telemetry card suite delivered as a single ES module (`prism-metrics.js`) built around a shared `PrismCore` & `PrismHistoryManager` engine.\n\nEvery card in the suite shares a common 2D Flat / 3D Dimensional material language, native Home Assistant theme inheritance, **MDI-First `<ha-icon icon=\"mdi:...\">` iconography**, native `<ha-selector>` entity & MDI icon pickers (with View-Mode lazy warming, domain-scoped `hass` signature diffing, `:focus-within` deferral, and an automatic `hass.states`-backed searchable combobox fallback in static sandboxes), identical per-entity range/bipolar/target/severity (`G / Y / R`) settings, native Home Assistant Companion App Haptics (`haptics: true`), and a non-`transform` `inset-inline-end` Live Settings Gear drawer with a top-of-drawer **Admin Lock** (`admin_lock: true` by default, `localStorage` + per-user `frontend/set_user_data`, `0` dashboard rewrites).",
+  "version": "1.1.4",
   "github_owner": "neural-tinker",
   "repo_name": "prism-metrics",
   "repo_url": "https://github.com/neural-tinker/prism-metrics",
@@ -21,5 +21,45 @@
       ]
     }
   ],
-  "extra_entities": {}
+  "extra_entities": {
+    "sensor.lounge_temperature": {
+      "state": "21.4",
+      "attributes": {
+        "friendly_name": "Lounge Temperature",
+        "unit_of_measurement": "°C",
+        "device_class": "temperature"
+      }
+    },
+    "sensor.home_battery_soc": {
+      "state": "78",
+      "attributes": {
+        "friendly_name": "Home Battery",
+        "unit_of_measurement": "%",
+        "device_class": "battery"
+      }
+    },
+    "sensor.net_grid_power": {
+      "state": "-1420",
+      "attributes": {
+        "friendly_name": "Net Grid Power",
+        "unit_of_measurement": "W",
+        "device_class": "power"
+      }
+    },
+    "sensor.solar_self_sufficiency": {
+      "state": "74",
+      "attributes": {
+        "friendly_name": "Solar Share",
+        "unit_of_measurement": "%"
+      }
+    },
+    "sensor.lounge_humidity": {
+      "state": "48",
+      "attributes": {
+        "friendly_name": "Lounge Humidity",
+        "unit_of_measurement": "%",
+        "device_class": "humidity"
+      }
+    }
+  }
 }
